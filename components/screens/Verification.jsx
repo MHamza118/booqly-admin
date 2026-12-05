@@ -1,219 +1,1144 @@
 'use client';
-/* Generated from the Booqly Admin Panel design (Verification.dc.html). Edit freely. */
-import React from 'react';
-import Link from 'next/link';
-import { DCLogic, useLogic, css } from '../../lib/dc';
+/* Verification admin — live /admin/verification data. */
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import AdminSidebar from './AdminSidebar';
+import {
+  REJECT_REASONS,
+  VERIFICATION_FILTERS,
+  approveVerification,
+  avatarStyle,
+  badgeChipStyle,
+  fetchVerificationQueue,
+  fetchVerificationSummary,
+  formatNumber,
+  initialsFromName,
+  isImageUrl,
+  isPdfUrl,
+  rejectVerification,
+  requestVerificationUpload,
+  statusChipStyle,
+} from '../../lib/verification';
 
-class Logic extends DCLogic {
-  constructor(props) {
-    super(props);
-    this.state = { filter: 'Pending', sel: 'v1', status: {}, rejecting: false, toast: '', confirm: null, log: {}, undoSnap: null, shown: {}, zoom: 1, rot: 0, compare: false };
-  }
-  renderVals() {
-    const PILL = (on) => 'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' + (on ? 'border: none; background: #141B2D; color: #FFFFFF; font-weight: 600' : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #141B2D; font-weight: 500');
-    const chip = (bg, fg) => 'display: inline-block; flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: ' + bg + '; color: ' + fg;
-
-    const ME = 'You (Owner)';
-    const flash = (msg, snap) => {
-      const id = Date.now() + Math.random();
-      this.setState({ toast: msg, toastId: id, undoSnap: snap || null });
-      setTimeout(() => { if (this.state.toastId === id) this.setState({ toast: '', undoSnap: null }); }, 6000);
-    };
-    const ask = (cf) => this.setState({ confirm: cf });
-    const addLog = (id, what) => ({ ...(this.state.log || {}), [id]: [{ who: ME, what, when: 'Just now' }, ...((this.state.log || {})[id] || [])] });
-    const helperVals = {
-      cfOpen: !!this.state.confirm, cf: this.state.confirm || {},
-      cfBtnStyle: 'height: 48px; border-radius: 12px; border: none; font: inherit; font-size: 15px; font-weight: 600; color: #FFFFFF; cursor: pointer; background: ' + ((this.state.confirm || {}).danger ? '#A8457A' : '#3D6698'),
-      closeConfirm: () => this.setState({ confirm: null }),
-      doConfirm: () => { const c = this.state.confirm; this.setState({ confirm: null }); if (c && c.run) c.run(); },
-      hasToast: !!this.state.toast, toast: this.state.toast || '', canUndo: !!this.state.undoSnap,
-      undo: () => this.setState({ ...(this.state.undoSnap || {}), undoSnap: null, toast: 'Undone. Nothing was changed.', toastId: 0 }),
-      closeToast: () => this.setState({ toast: '', undoSnap: null })
-    };
-    const st = this.state;
-    const raw = [
-      { id: 'v1', name: 'Simone Grant', role: 'Solo pro', doc: 'Professional licence', docSub: 'Cosmetology · Georgia', badge: 'Verified Professional · Hair', badgePublic: true, flag: 'Licence number not found in the state registry.', age: '2h', status: 'Pending',
-        fields: [['Name on document', 'Simone A. Grant'], ['Name on account', 'Simone Grant'], ['Licence number', 'COS-0482219'], ['Expires', 'Mar 14, 2027']] },
-      { id: 'v2', name: 'Tasha Green', role: 'Client', doc: 'Government ID', docSub: 'Driver’s licence', badge: 'Verified Member', badgePublic: true, flag: 'Photo is blurry, so the name can’t be read.', age: '3h', status: 'Pending',
-        fields: [['Name on document', 'Unreadable'], ['Name on account', 'Tasha Green'], ['Date of birth', 'Unreadable'], ['Expires', 'Unreadable']] },
-      { id: 'v3', name: 'Luxe Studio Collective', role: 'Suite owner', doc: 'Business document', docSub: 'EIN letter', badge: 'Verified Business', badgePublic: true, flag: 'Business name on the document doesn’t match the account.', age: '5h', status: 'Pending',
-        fields: [['Name on document', 'Luxe Studio LLC'], ['Name on account', 'Luxe Studio Collective'], ['EIN', '••-•••4417'], ['Issued', 'Feb 2, 2024']] },
-      { id: 'v4', name: 'Christine Wells', role: 'Team member · Glow Suites ATL', doc: 'Professional licence', docSub: 'Nail technician · Georgia', badge: 'Verified Professional · Nails', badgePublic: true, flag: 'Licence expired on Oct 31, 2026.', age: '1d', status: 'Pending',
-        fields: [['Name on document', 'Christine M. Wells'], ['Name on account', 'Christine Wells'], ['Licence number', 'NT-2290381'], ['Expires', 'Oct 31, 2026 (expired)']] },
-      { id: 'v5', name: 'Kayla Moore', role: 'Solo pro', doc: 'Government ID', docSub: 'Passport', badge: 'Identity Verified (private)', badgePublic: false, flag: 'Selfie doesn’t match the photo on the ID.', age: '1d', status: 'Pending',
-        fields: [['Name on document', 'Kayla R. Moore'], ['Name on account', 'Kayla Moore'], ['Face match', '61% (needs 85%)'], ['Expires', 'Jun 9, 2031']] },
-      { id: 'v6', name: 'Marcus Hill', role: 'Solo pro', doc: 'Business document', docSub: 'Google Business login', badge: 'Verified Business', badgePublic: true, flag: 'Google Business listing hasn’t been claimed by this account.', age: '2d', status: 'Pending',
-        fields: [['Business on Google', 'Fresh Cutz by Marcus'], ['Name on account', 'Marcus Hill'], ['Listing owner', 'Not claimed'], ['Reviews on Google', '38']] },
-      { id: 'v7', baseLog: [['Lina (Verification)', 'approved · address out of state is allowed', 'Nov 28, 3:40 PM']], name: 'Aaliyah Brooks', role: 'Client', doc: 'Government ID', docSub: 'State ID', badge: 'Verified Member', badgePublic: true, flag: 'Address on ID is out of state.', age: '2d', status: 'Approved',
-        fields: [['Name on document', 'Aaliyah N. Brooks'], ['Name on account', 'Aaliyah Brooks'], ['Date of birth', 'Matches'], ['Expires', 'Aug 1, 2029']] },
-      { id: 'v8', baseLog: [['Lina (Verification)', 'rejected · looks edited', 'Nov 27, 11:02 AM']], name: 'Devon Price', role: 'Solo pro', doc: 'Professional licence', docSub: 'Barber · Georgia', badge: 'Verified Professional · Barber', badgePublic: true, flag: 'Document looks edited.', age: '3d', status: 'Rejected',
-        fields: [['Name on document', 'Devon Price'], ['Name on account', 'Devon Price'], ['Licence number', 'BR-00••••'], ['Expires', 'Edited area']] }
-    ];
-    const all = raw.map((v) => ({ ...v, status: st.status[v.id] || v.status }));
-    const stStyle = { Pending: chip('#FBE1EC', '#7A2752'), Approved: chip('#E4ECF7', '#1F3F66'), Rejected: chip('#EEF1F6', '#3A4356'), 'New upload requested': chip('#E4ECF7', '#1F3F66') };
-    const roleColors = { 'Client': '#4A70A3', 'Solo pro': '#A8457A', 'Suite owner': '#3D6698' };
-    const ini = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('');
-    const filterDefs = [['Pending', 'Pending'], ['New upload requested', 'Re-upload asked'], ['Approved', 'Approved'], ['Rejected', 'Rejected'], ['all', 'All']];
-    const list = all.filter((v) => st.filter === 'all' || v.status === st.filter);
-    const decorate = (v) => ({
-      ...v, ini: ini(v.name), statusStyle: stStyle[v.status],
-      av: 'width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: ' + (roleColors[v.role] || '#3D6698'),
-      badgeStyle: v.badgePublic ? chip('#E4ECF7', '#1F3F66') : chip('#EEF1F6', '#3A4356'),
-      fields: v.fields.map((f) => ({ k: f[0], v: f[1] })),
-      isPending: v.status === 'Pending', isShown: !!(st.shown || {})[v.id], notShown: !(st.shown || {})[v.id],
-      history2: [...((st.log || {})[v.id] || []), ...(v.baseLog || []).map((h) => ({ who: h[0], what: h[1], when: h[2] }))], noHist: !(((this.state.log || {})[v.id] || []).length) && !((v.baseLog || []).length),
-      rowStyle: 'width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: none; font: inherit; color: inherit; cursor: pointer; text-align: left; background: ' + (st.sel === v.id ? '#F3F7FC' : '#FFFFFF') + '; box-shadow: ' + (st.sel === v.id ? 'inset 3px 0 0 #5F86B9' : 'none') + '; border-top: 1px solid #EDF0F5',
-      pick: () => this.setState({ sel: v.id, rejecting: false })
-    });
-    const selRaw = all.find((v) => v.id === st.sel);
-    const setStatus = (s, msg, what) => { if (!selRaw) return; const snap = { status: st.status, log: st.log }; this.setState({ status: { ...st.status, [selRaw.id]: s }, rejecting: false, log: addLog(selRaw.id, what) }); flash(msg, snap); };
-    const reasons = ['Can’t read the document', 'Name doesn’t match', 'Document expired', 'Looks edited'].map((r) => ({ label: r, pick: () => setStatus('Rejected', selRaw.name + ' was rejected: ' + r.toLowerCase() + '. They’ve been asked to upload again.', 'rejected · ' + r.toLowerCase()) }));
-    return {
-      filters: filterDefs.map(([id, label]) => ({ label: id === 'Pending' ? label + ' · ' + all.filter((v) => v.status === 'Pending').length : label, on: st.filter === id, style: PILL(st.filter === id), pick: () => this.setState({ filter: id }) })),
-      rows: list.map(decorate), empty: list.length === 0,
-      pendingCount: all.filter((v) => v.status === 'Pending').length,
-      sel: selRaw ? decorate(selRaw) : {}, hasSel: !!selRaw, listView: !selRaw, detailView: !!selRaw,
-      back: () => this.setState({ sel: null, rejecting: false }),
-      approve: () => setStatus('Approved', selRaw.name + ' approved. The ' + selRaw.badge + ' badge is now on their profile.', 'approved · ' + selRaw.badge),
-      askUpload: () => setStatus('New upload requested', 'We asked ' + selRaw.name + ' to upload a new document.', 'asked for a new upload'),
-      startReject: () => this.setState({ rejecting: true }),
-      cancelReject: () => this.setState({ rejecting: false }),
-      rejecting: !!st.rejecting, notRejecting: !st.rejecting,
-      reasons,
-      ...helperVals,
-      showDoc: () => selRaw && ask({ title: 'Show ' + selRaw.name + '’s document?', text: 'IDs and licences are private. Opening this one is saved in the admin log with your note.', btn: 'Show document', run: () => { this.setState({ shown: { ...this.state.shown, [selRaw.id]: true }, log: addLog(selRaw.id, 'viewed the document') }); } }),
-      zoomIn: () => this.setState({ zoom: Math.min(2, (st.zoom || 1) + 0.25) }), zoomOut: () => this.setState({ zoom: Math.max(0.75, (st.zoom || 1) - 0.25) }),
-      rotate: () => this.setState({ rot: ((st.rot || 0) + 90) % 360 }), toggleCompare: () => this.setState({ compare: !st.compare }),
-      compareOn: !!st.compare, compareLabel: st.compare ? 'Hide selfie' : 'Compare with selfie', zoomLabel: Math.round((st.zoom || 1) * 100) + '%',
-      docCardStyle: 'width: 200px; height: 126px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 6px 16px rgba(20, 27, 45, 0.1); padding: 12px; box-sizing: border-box; display: flex; gap: 10px; transition: transform 0.2s; transform: scale(' + (st.zoom || 1) + ') rotate(' + (st.rot || 0) + 'deg)',
-      emptyText: st.filter === 'Pending' ? 'No documents to review. New flags appear here automatically.' : 'Nothing in this filter.'
-    };
-  }
+function pillStyle(on) {
+  return {
+    height: 40,
+    padding: '0 16px',
+    borderRadius: 999,
+    font: 'inherit',
+    fontSize: 14,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    border: on ? 'none' : '1px solid #D5DCE7',
+    background: on ? '#141B2D' : '#FFFFFF',
+    color: on ? '#FFFFFF' : '#141B2D',
+    fontWeight: on ? 600 : 500,
+  };
 }
 
-export default function Verification(props) {
-  const v = useLogic(Logic, props);
+export default function Verification() {
+  const router = useRouter();
+  const [filter, setFilter] = useState('pending');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [rows, setRows] = useState([]);
+  const [summary, setSummary] = useState({
+    pending: 0,
+    verifiedThisMonth: 0,
+    rejectedThisMonth: 0,
+    avgReviewTime: null,
+  });
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 50,
+  });
+  const [selectedId, setSelectedId] = useState(null);
+  const [shown, setShown] = useState({});
+  const [zoom, setZoom] = useState(1);
+  const [rot, setRot] = useState(0);
+  const [rejecting, setRejecting] = useState(false);
+  const [toast, setToast] = useState('');
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  const selected = rows.find((r) => r.id === selectedId) || null;
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError('');
+      const [listRes, sumRes] = await Promise.all([
+        fetchVerificationQueue(
+          { page, limit: 50, status: filter, search },
+          { signal: controller.signal }
+        ),
+        fetchVerificationSummary({ signal: controller.signal }),
+      ]);
+      if (cancelled || listRes.aborted || sumRes.aborted) return;
+      if (listRes.unauthorized || sumRes.unauthorized) {
+        router.replace('/login/');
+        return;
+      }
+      if (!listRes.ok) {
+        setError(listRes.message || 'Unable to load verification right now. Please try again.');
+        setRows([]);
+      } else {
+        setRows(listRes.items || []);
+        setPagination(
+          listRes.pagination || {
+            currentPage: 1,
+            totalPages: 1,
+            totalItems: 0,
+            itemsPerPage: 50,
+          }
+        );
+      }
+      if (sumRes.ok) {
+        setSummary(sumRes.data);
+      }
+      setLoading(false);
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [page, filter, search, retryKey, router]);
+
+  useEffect(() => {
+    if (selectedId && !rows.some((r) => r.id === selectedId)) {
+      setSelectedId(null);
+      setRejecting(false);
+    }
+  }, [rows, selectedId]);
+
+  function flash(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 5000);
+  }
+
+  async function runApprove() {
+    if (!selected || busy) return;
+    setBusy(true);
+    const res = await approveVerification(selected.userId, selected.docType);
+    setBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to approve this document right now.');
+      return;
+    }
+    flash(`${selected.name} approved. ${selected.badge} is now on their profile.`);
+    setRejecting(false);
+    setRetryKey((k) => k + 1);
+  }
+
+  async function runReject(reason) {
+    if (!selected || busy) return;
+    setBusy(true);
+    const res = await rejectVerification(
+      selected.userId,
+      selected.docType,
+      reason
+    );
+    setBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to reject this document right now.');
+      return;
+    }
+    flash(`${selected.name} was rejected: ${reason.toLowerCase()}.`);
+    setRejecting(false);
+    setRetryKey((k) => k + 1);
+  }
+
+  async function runAskUpload() {
+    if (!selected || busy) return;
+    setBusy(true);
+    const res = await requestVerificationUpload(
+      selected.userId,
+      selected.docType
+    );
+    setBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to request a new upload right now.');
+      return;
+    }
+    flash(`We asked ${selected.name} to upload a new document.`);
+    setSelectedId(null);
+    setRejecting(false);
+    setRetryKey((k) => k + 1);
+  }
+
+  const emptyText =
+    filter === 'pending'
+      ? 'No documents to review. New uploads that need review appear here.'
+      : 'Nothing in this filter.';
+
   return (
-<div style={{ position: "relative", minHeight: "100vh", display: "flex", flexWrap: "wrap", background: "#F4F6FB", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
-  <div className="adm-side" style={{ flex: "0 0 240px", background: "#FFFFFF", borderRight: "1px solid #E3E8F0" }}>
-    <AdminSidebar active="verification" />
-  </div>
-  <main style={{ flex: "999 1 560px", minWidth: "0", padding: "32px 36px 48px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "20px", maxWidth: "1280px" }}>
-    <div>
-      <h1 style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "30px" }}>Verification</h1>
-      <p style={{ margin: "4px 0 0", fontSize: "15px", color: "#4A5468" }}>Documents the automatic check flagged for a person to review</p>
-    </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "16px" }}>
-      <section style={{ background: "#FBE1EC", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#5E2141" }}>Waiting for review</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#4A1630" }}>{v.pendingCount}</div></section>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#4A5468" }}>Auto-approved this month</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#141B2D" }}>1,284</div></section>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#4A5468" }}>Rejected this month</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#141B2D" }}>23</div></section>
-      <section style={{ background: "#E4ECF7", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#2F5A8A" }}>Avg. review time</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#1F3F66" }}>3h 10m</div></section>
-    </div>
-
-    {v.hasToast ? (<>
-      <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 10px 10px 14px", borderRadius: "14px", background: "#141B2D", color: "#FFFFFF", fontSize: "14px" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: "0" }}><path d="m5 12 5 5 9-10"></path></svg>
-        <span style={{ flexGrow: "1" }}>{v.toast}</span>
-        {v.canUndo ? (<><button onClick={v.undo} style={{ height: "36px", padding: "0 14px", border: "none", borderRadius: "10px", background: "rgba(255, 255, 255, 0.16)", font: "inherit", fontSize: "14px", fontWeight: "700", color: "#FFFFFF", cursor: "pointer" }}>Undo</button></>) : null}
-        <button onClick={v.closeToast} aria-label="Dismiss message" style={{ width: "36px", height: "36px", border: "none", borderRadius: "10px", background: "transparent", color: "#FFFFFF", font: "inherit", fontSize: "18px", cursor: "pointer" }}>×</button>
+    <div
+      style={{
+        position: 'relative',
+        minHeight: '100vh',
+        display: 'flex',
+        flexWrap: 'wrap',
+        background: '#F4F6FB',
+        fontFamily: "'Outfit', system-ui, sans-serif",
+        color: '#141B2D',
+      }}
+    >
+      <div
+        className="adm-side"
+        style={{
+          flex: '0 0 240px',
+          background: '#FFFFFF',
+          borderRight: '1px solid #E3E8F0',
+        }}
+      >
+        <AdminSidebar active="verification" verificationBadge={summary.pending} />
       </div>
-    </>) : null}
-
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.filters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-start" }}>
-      <section style={{ flex: "999 1 460px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", overflow: "hidden", marginTop: "-1px" }}>
-        {(v.rows || []).map((v, v__i) => (<React.Fragment key={v__i}>
-          <button onClick={v.pick} style={css(v.rowStyle)}>
-            <span style={css(v.av)}>{v.ini}</span>
-            <span style={{ flexGrow: "1", minWidth: "0" }}><span style={{ display: "block", fontSize: "15px", fontWeight: "600" }}>{v.name}</span><span style={{ display: "block", fontSize: "13px", color: "#4A5468" }}>{v.doc} · {v.role}</span><span style={{ display: "block", fontSize: "13px", color: "#7A2752", marginTop: "2px" }}>{v.flag}</span></span>
-            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px", flexShrink: "0" }}><span style={css(v.statusStyle)}>{v.status}</span><span style={{ fontSize: "12px", color: "#636C7E" }}>{v.age} ago</span></span>
-          </button>
-</React.Fragment>))}
-        {v.empty ? (<><div style={{ padding: "32px 20px", textAlign: "center", fontSize: "15px", color: "#4A5468" }}>{v.emptyText}</div></>) : null}
-      </section>
-      {v.hasSel ? (<>
-        <aside aria-label="Document review" style={{ flex: "1 1 380px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <span style={css(v.sel.av)}>{v.sel.ini}</span>
-          <span style={{ flexGrow: "1", minWidth: "0" }}><span style={{ display: "block", fontSize: "18px", fontWeight: "700" }}>{v.sel.name}</span><span style={{ display: "block", fontSize: "13px", color: "#4A5468" }}>{v.sel.role} · submitted {v.sel.age} ago</span></span>
-          <span style={css(v.sel.statusStyle)}>{v.sel.status}</span>
+      <main
+        style={{
+          flex: '999 1 560px',
+          minWidth: 0,
+          padding: '32px 36px 48px',
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          maxWidth: 1280,
+        }}
+      >
+        <div>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: "'Playfair Display', serif",
+              fontWeight: 800,
+              fontSize: 30,
+            }}
+          >
+            Verification
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: 15, color: '#4A5468' }}>
+            Documents uploaded and not yet verified — review, approve, or reject
+          </p>
         </div>
-        <div style={{ background: "#FBE1EC", borderRadius: "14px", padding: "12px 14px", display: "flex", gap: "10px", alignItems: "flex-start" }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A2752" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: "0", marginTop: "1px" }}><path d="M12 3 2 20h20zM12 10v4M12 17h.01"></path></svg>
-          <span><span style={{ display: "block", fontSize: "13px", fontWeight: "700", color: "#4A1630" }}>Flagged by the automatic check</span><span style={{ display: "block", fontSize: "14px", lineHeight: "1.45", color: "#5E2141" }}>{v.sel.flag}</span></span>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gap: 16,
+          }}
+        >
+          <section
+            style={{
+              background: '#FBE1EC',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#5E2141' }}>Waiting for review</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#4A1630',
+              }}
+            >
+              {formatNumber(summary.pending)}
+            </div>
+          </section>
+          <section
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#4A5468' }}>Verified this month</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#141B2D',
+              }}
+            >
+              {formatNumber(summary.verifiedThisMonth)}
+            </div>
+          </section>
+          <section
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#4A5468' }}>Rejected this month</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#141B2D',
+              }}
+            >
+              {formatNumber(summary.rejectedThisMonth)}
+            </div>
+          </section>
+          <section
+            style={{
+              background: '#E4ECF7',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#2F5A8A' }}>Avg. review time</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#1F3F66',
+              }}
+            >
+              {summary.avgReviewTime || '—'}
+            </div>
+          </section>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <div aria-label="Document preview" style={{ position: "relative", height: "190px", borderRadius: "14px", background: "linear-gradient(135deg, #E4ECF7, #F4F6FB)", border: "1px solid #B6CAE4", display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", overflow: "hidden" }}>
-            {v.sel.isShown ? (<>
-              <div style={css(v.docCardStyle)}><span style={{ width: "50px", height: "64px", borderRadius: "8px", background: "#D5DCE7" }}></span><span style={{ flexGrow: "1", display: "flex", flexDirection: "column", gap: "8px", paddingTop: "4px" }}><span style={{ height: "8px", width: "80%", borderRadius: "4px", background: "#B6CAE4" }}></span><span style={{ height: "8px", width: "60%", borderRadius: "4px", background: "#D5DCE7" }}></span><span style={{ height: "8px", width: "70%", borderRadius: "4px", background: "#D5DCE7" }}></span></span></div>
-              {v.compareOn ? (<><div style={{ width: "96px", height: "126px", borderRadius: "12px", background: "#FFFFFF", boxShadow: "0 6px 16px rgba(20, 27, 45, 0.1)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: "12px", fontWeight: "600", color: "#3A4356" }}><span style={{ width: "52px", height: "52px", borderRadius: "50%", background: "#D5DCE7" }}></span>Selfie</div></>) : null}
-            </>) : null}
-            {v.sel.notShown ? (<>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", textAlign: "center", padding: "0 16px" }}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3D6698" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span style={{ fontSize: "14px", color: "#3A4356" }}>Hidden to protect {v.sel.name}’s privacy</span><button onClick={v.showDoc} style={{ height: "40px", padding: "0 16px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Show document</button></div>
-            </>) : null}
+
+        {toast ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 10px 10px 14px',
+              borderRadius: 14,
+              background: '#141B2D',
+              color: '#FFFFFF',
+              fontSize: 14,
+            }}
+          >
+            <span style={{ flexGrow: 1 }}>{toast}</span>
+            <button
+              onClick={() => setToast('')}
+              aria-label="Dismiss message"
+              style={{
+                width: 36,
+                height: 36,
+                border: 'none',
+                borderRadius: 10,
+                background: 'transparent',
+                color: '#FFFFFF',
+                font: 'inherit',
+                fontSize: 18,
+                cursor: 'pointer',
+              }}
+            >
+              ×
+            </button>
           </div>
-          {v.sel.isShown ? (<>
-            <div role="toolbar" aria-label="Document tools" style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
-              <button onClick={v.zoomOut} aria-label="Zoom out" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #8A94A6", background: "#FFFFFF", font: "inherit", fontSize: "18px", color: "#141B2D", cursor: "pointer" }}>−</button>
-              <span style={{ minWidth: "48px", textAlign: "center", fontSize: "13px", fontWeight: "600", color: "#3A4356" }}>{v.zoomLabel}</span>
-              <button onClick={v.zoomIn} aria-label="Zoom in" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #8A94A6", background: "#FFFFFF", font: "inherit", fontSize: "18px", color: "#141B2D", cursor: "pointer" }}>+</button>
-              <button onClick={v.rotate} style={{ height: "40px", padding: "0 12px", borderRadius: "10px", border: "1px solid #8A94A6", background: "#FFFFFF", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#141B2D", cursor: "pointer" }}>Rotate</button>
-              <button onClick={v.toggleCompare} aria-pressed={v.compareOn} style={{ height: "40px", padding: "0 12px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>{v.compareLabel}</button>
-            </div>
-          </>) : null}
-          <span style={{ fontSize: "13px", fontWeight: "600", color: "#2F5A8A" }}>{v.sel.doc} · {v.sel.docSub}</span>
+        ) : null}
+
+        {error ? (
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: 14,
+              background: '#FBE1EC',
+              color: '#7A2752',
+              fontSize: 14,
+              display: 'flex',
+              gap: 12,
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ flexGrow: 1 }}>{error}</span>
+            <button
+              onClick={() => setRetryKey((k) => k + 1)}
+              style={{
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 10,
+                border: 'none',
+                background: '#7A2752',
+                color: '#FFFFFF',
+                font: 'inherit',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {VERIFICATION_FILTERS.map((f) => {
+            const label =
+              f.id === 'pending'
+                ? `${f.label} · ${formatNumber(summary.pending)}`
+                : f.label;
+            return (
+              <button
+                key={f.id}
+                aria-pressed={filter === f.id}
+                onClick={() => {
+                  setFilter(f.id);
+                  setPage(1);
+                  setSelectedId(null);
+                  setRejecting(false);
+                }}
+                style={pillStyle(filter === f.id)}
+              >
+                {label}
+              </button>
+            );
+          })}
+          <input
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search name or email"
+            style={{
+              marginLeft: 'auto',
+              height: 40,
+              minWidth: 220,
+              borderRadius: 12,
+              border: '1px solid #D5DCE7',
+              padding: '0 12px',
+              font: 'inherit',
+              fontSize: 14,
+            }}
+          />
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px" }}>
-          {(v.sel.fields || []).map((f, f__i) => (<React.Fragment key={f__i}><div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}><span style={{ color: "#4A5468" }}>{f.k}</span><span style={{ fontWeight: "600", textAlign: "right" }}>{f.v}</span></div></React.Fragment>))}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "14px" }}><span style={{ color: "#4A5468" }}>Badge if approved</span><span style={css(v.sel.badgeStyle)}>{v.sel.badge}</span></div>
-        {v.sel.isPending ? (<>
-          {v.notRejecting ? (<>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <button onClick={v.approve} style={{ height: "48px", borderRadius: "14px", border: "none", background: "#3D6698", font: "inherit", fontSize: "15px", fontWeight: "600", color: "#FFFFFF", cursor: "pointer" }}>Approve</button>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button onClick={v.askUpload} style={{ flex: "1 1 0", height: "48px", borderRadius: "14px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Ask for new upload</button>
-                <button onClick={v.startReject} style={{ flex: "1 1 0", height: "48px", borderRadius: "14px", border: "1.5px solid #A8457A", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#8E2F5F", cursor: "pointer" }}>Reject</button>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            alignItems: 'flex-start',
+          }}
+        >
+          <section
+            style={{
+              flex: '999 1 460px',
+              minWidth: 0,
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              overflow: 'hidden',
+              marginTop: -1,
+            }}
+          >
+            {loading ? (
+              <div
+                style={{
+                  padding: '32px 20px',
+                  textAlign: 'center',
+                  fontSize: 15,
+                  color: '#4A5468',
+                }}
+              >
+                Loading verification queue…
               </div>
-            </div>
-          </>) : null}
-          {v.rejecting ? (<>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "14px", borderRadius: "14px", border: "1px solid #E8C3D5" }}>
-              <span style={{ fontSize: "14px", fontWeight: "600" }}>Why are you rejecting it?</span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.reasons || []).map((r, r__i) => (<React.Fragment key={r__i}><button onClick={r.pick} style={{ height: "36px", padding: "0 12px", borderRadius: "999px", border: "1px solid #E8C3D5", background: "#FBF0F4", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#7A2752", cursor: "pointer" }}>{r.label}</button></React.Fragment>))}</div>
-              <button onClick={v.cancelReject} style={{ alignSelf: "flex-start", height: "32px", padding: "0", border: "none", background: "transparent", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#4A5468", cursor: "pointer" }}>Cancel</button>
-            </div>
-          </>) : null}
-        </>) : null}
+            ) : null}
+            {!loading &&
+              rows.map((row) => {
+                const active = selectedId === row.id;
+                return (
+                  <button
+                    key={row.id}
+                    onClick={() => {
+                      setSelectedId(row.id);
+                      setRejecting(false);
+                      setZoom(1);
+                      setRot(0);
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '14px 18px',
+                      border: 'none',
+                      font: 'inherit',
+                      color: 'inherit',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      background: active ? '#F3F7FC' : '#FFFFFF',
+                      boxShadow: active ? 'inset 3px 0 0 #5F86B9' : 'none',
+                      borderTop: '1px solid #EDF0F5',
+                    }}
+                  >
+                    <span style={avatarStyle(row.role)}>
+                      {initialsFromName(row.name)}
+                    </span>
+                    <span style={{ flexGrow: 1, minWidth: 0 }}>
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 15,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {row.name}
+                      </span>
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 13,
+                          color: '#4A5468',
+                        }}
+                      >
+                        {row.doc} · {row.role}
+                      </span>
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 13,
+                          color: '#7A2752',
+                          marginTop: 2,
+                        }}
+                      >
+                        {row.flag}
+                      </span>
+                    </span>
+                    <span
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        gap: 6,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span style={statusChipStyle(row.status)}>{row.status}</span>
+                      <span style={{ fontSize: 12, color: '#636C7E' }}>
+                        {row.age} ago
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            {!loading && rows.length === 0 ? (
+              <div
+                style={{
+                  padding: '32px 20px',
+                  textAlign: 'center',
+                  fontSize: 15,
+                  color: '#4A5468',
+                }}
+              >
+                {emptyText}
+              </div>
+            ) : null}
+            {!loading && pagination.totalPages > 1 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  justifyContent: 'center',
+                  padding: 14,
+                  borderTop: '1px solid #EDF0F5',
+                }}
+              >
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  style={pillStyle(false)}
+                >
+                  Previous
+                </button>
+                <span style={{ alignSelf: 'center', fontSize: 13, color: '#4A5468' }}>
+                  Page {pagination.currentPage} of {pagination.totalPages}
+                </span>
+                <button
+                  disabled={page >= pagination.totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                  }
+                  style={pillStyle(false)}
+                >
+                  Next
+                </button>
+              </div>
+            ) : null}
+          </section>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <h3 style={{ margin: "0", fontSize: "16px", fontWeight: "700" }}>History</h3>
-          {(v.sel.history2 || []).map((h, h__i) => (<React.Fragment key={h__i}>
-            <div style={{ display: "flex", gap: "10px", fontSize: "14px", lineHeight: "1.4" }}><span style={{ width: "8px", height: "8px", marginTop: "6px", borderRadius: "50%", background: "#8A94A6", flexShrink: "0" }}></span><span><span style={{ display: "block" }}><span style={{ fontWeight: "600" }}>{h.who}</span> {h.what}</span><span style={{ display: "block", fontSize: "13px", color: "#636C7E" }}>{h.when}</span></span></div>
-          </React.Fragment>))}
-          {v.sel.noHist ? (<><span style={{ fontSize: "14px", color: "#636C7E" }}>No admin actions yet.</span></>) : null}
+          {selected ? (
+            <aside
+              aria-label="Document review"
+              style={{
+                flex: '1 1 380px',
+                minWidth: 0,
+                background: '#FFFFFF',
+                border: '1px solid #E3E8F0',
+                borderRadius: 16,
+                padding: 20,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={avatarStyle(selected.role)}>
+                  {initialsFromName(selected.name)}
+                </span>
+                <span style={{ flexGrow: 1, minWidth: 0 }}>
+                  <span
+                    style={{ display: 'block', fontSize: 18, fontWeight: 700 }}
+                  >
+                    {selected.name}
+                  </span>
+                  <span
+                    style={{ display: 'block', fontSize: 13, color: '#4A5468' }}
+                  >
+                    {selected.role} · updated {selected.age} ago
+                  </span>
+                </span>
+                <span style={statusChipStyle(selected.status)}>
+                  {selected.status}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  background: '#FBE1EC',
+                  borderRadius: 14,
+                  padding: '12px 14px',
+                  display: 'flex',
+                  gap: 10,
+                  alignItems: 'flex-start',
+                }}
+              >
+                <span>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: '#4A1630',
+                    }}
+                  >
+                    Needs review
+                  </span>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: 14,
+                      lineHeight: 1.45,
+                      color: '#5E2141',
+                    }}
+                  >
+                    {selected.flag}
+                  </span>
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div
+                  aria-label="Document preview"
+                  style={{
+                    position: 'relative',
+                    height: 220,
+                    borderRadius: 14,
+                    background: 'linear-gradient(135deg, #E4ECF7, #F4F6FB)',
+                    border: '1px solid #B6CAE4',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {shown[selected.id] ? (
+                    isImageUrl(selected.documentUrl) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={selected.documentUrl}
+                        alt={`${selected.name} document`}
+                        style={{
+                          maxWidth: '92%',
+                          maxHeight: '92%',
+                          objectFit: 'contain',
+                          transform: `scale(${zoom}) rotate(${rot}deg)`,
+                          transition: 'transform 0.2s',
+                        }}
+                      />
+                    ) : isPdfUrl(selected.documentUrl) ? (
+                      <a
+                        href={selected.documentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: '#2F5A8A',
+                        }}
+                      >
+                        Open PDF document
+                      </a>
+                    ) : (
+                      <a
+                        href={selected.documentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: '#2F5A8A',
+                        }}
+                      >
+                        Open document
+                      </a>
+                    )
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 10,
+                        textAlign: 'center',
+                        padding: '0 16px',
+                      }}
+                    >
+                      <span style={{ fontSize: 14, color: '#3A4356' }}>
+                        Hidden to protect {selected.name}&apos;s privacy
+                      </span>
+                      <button
+                        onClick={() =>
+                          setConfirm({
+                            title: `Show ${selected.name}'s document?`,
+                            text: 'IDs and licences are private. Opening this one is for review only.',
+                            btn: 'Show document',
+                            run: () =>
+                              setShown((s) => ({ ...s, [selected.id]: true })),
+                          })
+                        }
+                        style={{
+                          height: 40,
+                          padding: '0 16px',
+                          borderRadius: 12,
+                          border: '1px solid #3D6698',
+                          background: '#FFFFFF',
+                          font: 'inherit',
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: '#2F5A8A',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Show document
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {shown[selected.id] && isImageUrl(selected.documentUrl) ? (
+                  <div
+                    role="toolbar"
+                    aria-label="Document tools"
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <button
+                      onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))}
+                      aria-label="Zoom out"
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        border: '1px solid #8A94A6',
+                        background: '#FFFFFF',
+                        font: 'inherit',
+                        fontSize: 18,
+                        color: '#141B2D',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      −
+                    </button>
+                    <span
+                      style={{
+                        minWidth: 48,
+                        textAlign: 'center',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: '#3A4356',
+                      }}
+                    >
+                      {Math.round(zoom * 100)}%
+                    </span>
+                    <button
+                      onClick={() => setZoom((z) => Math.min(2, z + 0.25))}
+                      aria-label="Zoom in"
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        border: '1px solid #8A94A6',
+                        background: '#FFFFFF',
+                        font: 'inherit',
+                        fontSize: 18,
+                        color: '#141B2D',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      +
+                    </button>
+                    <button
+                      onClick={() => setRot((r) => (r + 90) % 360)}
+                      style={{
+                        height: 40,
+                        padding: '0 12px',
+                        borderRadius: 10,
+                        border: '1px solid #8A94A6',
+                        background: '#FFFFFF',
+                        font: 'inherit',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: '#141B2D',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Rotate
+                    </button>
+                  </div>
+                ) : null}
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#2F5A8A' }}>
+                  {selected.doc} · {selected.docSub}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  fontSize: 14,
+                }}
+              >
+                {(selected.fields || []).map((f) => (
+                  <div
+                    key={f.k}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <span style={{ color: '#4A5468' }}>{f.k}</span>
+                    <span style={{ fontWeight: 600, textAlign: 'right' }}>
+                      {f.v}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  fontSize: 14,
+                }}
+              >
+                <span style={{ color: '#4A5468' }}>Badge if approved</span>
+                <span style={badgeChipStyle(selected.badgePublic)}>
+                  {selected.badge}
+                </span>
+              </div>
+
+              {selected.status === 'Pending' || selected.status === 'Rejected' ? (
+                !rejecting ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <button
+                      disabled={busy}
+                      onClick={runApprove}
+                      style={{
+                        height: 48,
+                        borderRadius: 14,
+                        border: 'none',
+                        background: '#3D6698',
+                        font: 'inherit',
+                        fontSize: 15,
+                        fontWeight: 600,
+                        color: '#FFFFFF',
+                        cursor: busy ? 'wait' : 'pointer',
+                        opacity: busy ? 0.7 : 1,
+                      }}
+                    >
+                      {busy ? 'Working…' : 'Approve'}
+                    </button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          setConfirm({
+                            title: `Ask ${selected.name} for a new upload?`,
+                            text: 'This clears the current document and notifies them to upload again.',
+                            btn: 'Ask for new upload',
+                            run: runAskUpload,
+                          })
+                        }
+                        style={{
+                          flex: '1 1 0',
+                          height: 48,
+                          borderRadius: 14,
+                          border: '1px solid #3D6698',
+                          background: '#FFFFFF',
+                          font: 'inherit',
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: '#2F5A8A',
+                          cursor: busy ? 'wait' : 'pointer',
+                        }}
+                      >
+                        Ask for new upload
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => setRejecting(true)}
+                        style={{
+                          flex: '1 1 0',
+                          height: 48,
+                          borderRadius: 14,
+                          border: '1.5px solid #A8457A',
+                          background: '#FFFFFF',
+                          font: 'inherit',
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: '#8E2F5F',
+                          cursor: busy ? 'wait' : 'pointer',
+                        }}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 14,
+                      borderRadius: 14,
+                      border: '1px solid #E8C3D5',
+                    }}
+                  >
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>
+                      Why are you rejecting it?
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {REJECT_REASONS.map((r) => (
+                        <button
+                          key={r}
+                          disabled={busy}
+                          onClick={() => runReject(r)}
+                          style={{
+                            height: 36,
+                            padding: '0 12px',
+                            borderRadius: 999,
+                            border: '1px solid #E8C3D5',
+                            background: '#FBF0F4',
+                            font: 'inherit',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: '#7A2752',
+                            cursor: busy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => setRejecting(false)}
+                      style={{
+                        alignSelf: 'flex-start',
+                        height: 32,
+                        padding: 0,
+                        border: 'none',
+                        background: 'transparent',
+                        font: 'inherit',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: '#4A5468',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )
+              ) : null}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                  History
+                </h3>
+                <span style={{ fontSize: 14, color: '#636C7E' }}>
+                  No stored admin review history yet.
+                </span>
+              </div>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  color: '#636C7E',
+                }}
+              >
+                Most documents are checked automatically on upload. Items here
+                still need a person to approve, reject, or ask for a new file.
+              </p>
+            </aside>
+          ) : null}
         </div>
-        <p style={{ margin: "0", fontSize: "13px", lineHeight: "1.5", color: "#636C7E" }}>Most documents are checked automatically. Only flagged ones land here. Escalations also go to support@booqlyapp.com.</p>
+      </main>
 
-        </aside>
-      </>) : null}
+      {confirm ? (
+        <>
+          <div
+            onClick={() => setConfirm(null)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 20,
+              background: 'rgba(20, 27, 45, 0.5)',
+            }}
+          />
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            style={{
+              position: 'absolute',
+              zIndex: 21,
+              left: '50%',
+              top: 300,
+              transform: 'translateX(-50%)',
+              width: 440,
+              maxWidth: 'calc(100% - 32px)',
+              boxSizing: 'border-box',
+              background: '#FFFFFF',
+              borderRadius: 24,
+              padding: '24px 22px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              boxShadow: '0 20px 48px rgba(20, 27, 45, 0.25)',
+            }}
+          >
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "'Playfair Display', serif",
+                fontWeight: 800,
+                fontSize: 22,
+                lineHeight: 1.25,
+              }}
+            >
+              {confirm.title}
+            </h2>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 15,
+                lineHeight: 1.5,
+                color: '#4A5468',
+              }}
+            >
+              {confirm.text}
+            </p>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 10,
+                marginTop: 2,
+              }}
+            >
+              <button
+                onClick={() => setConfirm(null)}
+                style={{
+                  height: 48,
+                  borderRadius: 12,
+                  border: '1px solid #3D6698',
+                  background: '#FFFFFF',
+                  font: 'inherit',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: '#2F5A8A',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const run = confirm.run;
+                  setConfirm(null);
+                  if (run) run();
+                }}
+                style={{
+                  height: 48,
+                  borderRadius: 12,
+                  border: 'none',
+                  font: 'inherit',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  background: '#3D6698',
+                }}
+              >
+                {confirm.btn}
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
     </div>
-  </main>
-
-  {v.cfOpen ? (<>
-    <div onClick={v.closeConfirm} style={{ position: "absolute", inset: "0", zIndex: "20", background: "rgba(20, 27, 45, 0.5)" }}></div>
-    <section role="alertdialog" aria-modal="true" aria-labelledby="cf2-title" aria-describedby="cf2-text" style={{ position: "absolute", zIndex: "21", left: "50%", top: "300px", transform: "translateX(-50%)", width: "440px", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", background: "#FFFFFF", borderRadius: "24px", padding: "24px 22px 18px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: "0 20px 48px rgba(20, 27, 45, 0.25)" }}>
-      <h2 id="cf2-title" style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "22px", lineHeight: "1.25" }}>{v.cf.title}</h2>
-      <p id="cf2-text" style={{ margin: "0", fontSize: "15px", lineHeight: "1.5", color: "#4A5468" }}>{v.cf.text}</p>
-      <label style={{ display: "flex", flexDirection: "column", gap: "6px" }}><span style={{ fontSize: "13px", fontWeight: "600", color: "#3A4356" }}>Note for the log (optional)</span><input type="text" placeholder="Why you\u2019re doing this" style={{ height: "44px", border: "1px solid #8A94A6", borderRadius: "12px", padding: "0 12px", font: "inherit", fontSize: "15px", color: "#141B2D" }} /></label>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px", marginTop: "2px" }}>
-        <button onClick={v.closeConfirm} style={{ height: "48px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "15px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Cancel</button>
-        <button onClick={v.doConfirm} style={css(v.cfBtnStyle)}>{v.cf.btn}</button>
-      </div>
-    </section>
-  </>) : null}
-</div>
   );
 }
