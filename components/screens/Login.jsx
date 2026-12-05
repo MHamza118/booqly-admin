@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { setAdminSession } from '../../lib/auth';
+import { loginAdmin } from '../../lib/auth';
 
 export default function Login() {
   const router = useRouter();
@@ -12,7 +12,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -23,17 +23,16 @@ export default function Login() {
     }
 
     setSubmitting(true);
-
-    const fromEmail = trimmed.split('@')[0] || 'Admin';
-    const name = fromEmail.charAt(0).toUpperCase() + fromEmail.slice(1);
-
-    setAdminSession({
-      email: trimmed,
-      name,
-      role: 'Owner · full access',
-    });
-
-    router.replace('/');
+    try {
+      const result = await loginAdmin(trimmed, password);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      router.replace('/');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (

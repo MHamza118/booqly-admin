@@ -1,9 +1,0 @@
-[build]
-  command = "npm run build"
-  publish = "dist"
-
-# Existing exported HTML/assets are preferred. This only covers missing deep links.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
