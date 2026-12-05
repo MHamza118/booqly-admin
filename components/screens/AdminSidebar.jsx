@@ -1,0 +1,54 @@
+'use client';
+/* Generated from the Booqly Admin Panel design (AdminSidebar.dc.html). Edit freely. */
+import React from 'react';
+import Link from 'next/link';
+import { DCLogic, useLogic, css } from '../../lib/dc';
+
+class Logic extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'overview';
+    const items = [
+      { id: 'overview', label: 'Overview', href: '/', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+      { id: 'users', label: 'Users', href: '/users', icon: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5' },
+      { id: 'bookings', label: 'Bookings', href: '/bookings', icon: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8 3v4M16 3v4M8.5 14.5l2 2 4-4' },
+      { id: 'verification', label: 'Verification', href: '/verification', icon: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4', badge: 6 },
+      { id: 'moderation', label: 'Moderation', href: '/moderation', icon: 'M4 21V4M4 4h12l-2 4 2 4H4', badge: 10 },
+      { id: 'subscriptions', label: 'Subscriptions', href: '/subscriptions', icon: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4' },
+      { id: 'payments', label: 'Payments', href: '/payments', icon: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3' },
+      { id: 'support', label: 'Support', href: '/support', icon: 'M4 5h16v11H9l-5 4z', badge: 8 },
+      { id: 'log', label: 'Admin log', href: '/admin-log', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' }
+    ].map((i) => {
+      const on = i.id === active;
+      return {
+        ...i,
+        current: on ? 'page' : 'false',
+        hasBadge: !!i.badge,
+        label: i.label, style: 'height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-size: 15px; ' + (on ? 'background: #E4ECF7; color: #1F3F66; font-weight: 600' : 'background: transparent; color: #3A4356; font-weight: 500')
+      };
+    });
+    return { items };
+  }
+}
+
+export default function AdminSidebar(props) {
+  const v = useLogic(Logic, props);
+  return (
+<nav className="adm-nav" aria-label="Admin" style={{ width: "240px", height: "100vh", position: "sticky", top: "0", overflowY: "auto", boxSizing: "border-box", background: "#FFFFFF", padding: "28px 16px", display: "flex", flexDirection: "column", gap: "6px", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
+  <div style={{ display: "flex", alignItems: "baseline", gap: "8px", padding: "0 10px 24px" }}>
+    <span className="adm-hide" style={{ fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "26px" }}>Booqly</span><span className="adm-show" style={{ display: "none", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "26px" }}>B</span>
+    <span className="adm-hide" style={{ padding: "2px 8px", borderRadius: "6px", background: "#FBE1EC", color: "#7A2752", fontSize: "11px", fontWeight: "700", letterSpacing: "1px" }}>ADMIN</span>
+  </div>
+  {(v.items || []).map((i, i__i) => (<React.Fragment key={i__i}>
+    <Link href={i.href} aria-current={i.current} title={i.label} style={css(i.style)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={i.icon}></path></svg>
+      <span className="adm-hide" style={{ flexGrow: "1" }}>{i.label}</span>
+      {i.hasBadge ? (<><span className="adm-badge" style={{ minWidth: "22px", height: "22px", padding: "0 6px", boxSizing: "border-box", borderRadius: "999px", background: "#A8457A", color: "#FFFFFF", fontSize: "12px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center" }}>{i.badge}</span></>) : null}
+    </Link>
+  </React.Fragment>))}
+  <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "10px", padding: "12px", borderRadius: "14px", background: "#F4F6FB" }}>
+    <span style={{ width: "36px", height: "36px", borderRadius: "50%", background: "#3D6698", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", fontWeight: "600" }}>A</span>
+    <span className="adm-hide" style={{ minWidth: "0" }}><span style={{ display: "block", fontSize: "14px", fontWeight: "600" }}>[Admin name]</span><span className="adm-hide" style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>Owner · full access</span></span>
+  </div>
+</nav>
+  );
+}

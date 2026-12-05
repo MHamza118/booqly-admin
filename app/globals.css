@@ -1,0 +1,27 @@
+/* Booqly admin · global styles (fonts are loaded in app/layout.tsx) */
+html, body { margin: 0; padding: 0; background: #F4F6FB; }
+body { font-family: 'Outfit', system-ui, sans-serif; color: #141B2D; -webkit-font-smoothing: antialiased; }
+a { color: #2F5A8A; }
+a:hover { color: #1F3F66; }
+:focus-visible { outline: 2px solid #1F3F66; outline-offset: 2px; }
+button:not(:disabled):hover { filter: brightness(0.96); }
+button:disabled { cursor: not-allowed; }
+input::placeholder, textarea::placeholder { color: #636C7E; }
+
+
+/* Desktop vs phone layouts */
+.view-phone { display: none; }
+@media (max-width: 767px) {
+  .view-desktop { display: none; }
+  .view-phone { display: block; }
+}
+
+/* Sidebar collapses to icons under 1200 px */
+@media (max-width: 1199px) {
+  .adm-side { flex-basis: 72px !important; }
+  .adm-nav { width: 72px !important; padding: 20px 10px !important; }
+  .adm-nav .adm-hide { display: none !important; }
+  .adm-nav .adm-show { display: inline !important; }
+  .adm-nav a { justify-content: center; padding: 0 !important; position: relative; }
+  .adm-nav .adm-badge { position: absolute; top: 2px; right: 2px; min-width: 18px !important; height: 18px !important; font-size: 11px !important; }
+}
