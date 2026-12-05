@@ -1,7 +1,6 @@
 'use client';
 /* Bookings admin — live /admin/bookings data. */
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AdminSidebar from './AdminSidebar';
 import {
@@ -20,6 +19,7 @@ import {
   formatNumber,
   formatTimelineWhen,
   initialsFromName,
+  sendUserMessage,
   statusChipStyle,
 } from '../../lib/bookings';
 
@@ -83,6 +83,8 @@ export default function Bookings() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [messageTo, setMessageTo] = useState(null);
+  const [messageText, setMessageText] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -249,6 +251,36 @@ export default function Bookings() {
     setRetryKey((k) => k + 1);
   }
 
+  function openMessage(user) {
+    if (!user?.id) return;
+    setMessageText('');
+    setMessageTo({ id: user.id, name: user.name || 'User' });
+  }
+
+  async function runSendMessage() {
+    if (!messageTo || busy) return;
+    const text = messageText.trim();
+    if (!text) {
+      flash('Enter a message before sending.');
+      return;
+    }
+    setBusy(true);
+    const result = await sendUserMessage(messageTo.id, text);
+    setBusy(false);
+    if (result.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!result.ok) {
+      flash(result.message || 'Unable to send this message.');
+      return;
+    }
+    const name = messageTo.name;
+    setMessageTo(null);
+    setMessageText('');
+    flash(`Message sent to ${name}.`);
+  }
+
   const sel = detail;
   const canCancel = !!sel && sel.canCancel;
 
@@ -362,16 +394,16 @@ export default function Bookings() {
             <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ textAlign: 'left', color: '#4A5468', fontSize: 12 }}>
-                  <th style={{ padding: '14px 20px', fontWeight: 600 }}>
-                    <button type="button" onClick={() => toggleSort('date')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer' }}>
-                      BOOKING · DATE {sortKey === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  <th style={{ padding: '14px 20px', fontWeight: 600, textAlign: 'left' }}>
+                    <button type="button" onClick={() => toggleSort('date')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer', display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap' }}>
+                      BOOKING · DATE <span aria-hidden="true">{sortKey === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
                     </button>
                   </th>
                   <th style={{ padding: '14px 12px', fontWeight: 600 }}>CLIENT</th>
                   <th style={{ padding: '14px 12px', fontWeight: 600 }}>PROVIDER</th>
                   <th style={{ padding: '14px 12px', fontWeight: 600, textAlign: 'right' }}>
-                    <button type="button" onClick={() => toggleSort('paid')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer' }}>
-                      PAID {sortKey === 'paid' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                    <button type="button" onClick={() => toggleSort('paid')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer', display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap' }}>
+                      PAID <span aria-hidden="true">{sortKey === 'paid' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
                     </button>
                   </th>
                   <th style={{ padding: '14px 20px 14px 12px', fontWeight: 600 }}>STATUS</th>
@@ -520,9 +552,13 @@ export default function Bookings() {
                         <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>Client · {sel.client.email || '—'}</span>
                       </span>
                       {sel.client.id ? (
-                        <Link href="/users" style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', fontSize: 13, fontWeight: 600, color: '#2F5A8A', display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
-                          View
-                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openMessage(sel.client)}
+                          style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}
+                        >
+                          Message
+                        </button>
                       ) : null}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E3E8F0', borderRadius: 14 }}>
@@ -532,9 +568,13 @@ export default function Bookings() {
                         <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>{sel.provider.typeLabel}</span>
                       </span>
                       {sel.provider.id ? (
-                        <Link href="/users" style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', fontSize: 13, fontWeight: 600, color: '#2F5A8A', display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
-                          View
-                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openMessage(sel.provider)}
+                          style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}
+                        >
+                          Message
+                        </button>
                       ) : null}
                     </div>
                   </div>
@@ -612,6 +652,35 @@ export default function Bookings() {
               <button type="button" disabled={busy} onClick={() => setConfirm(null)} style={{ height: 48, borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Keep booking</button>
               <button type="button" disabled={busy} onClick={runCancel} style={{ height: 48, borderRadius: 12, border: 'none', background: '#A8457A', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#FFFFFF', cursor: 'pointer' }}>
                 {busy ? 'Cancelling…' : 'Cancel booking'}
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {messageTo ? (
+        <>
+          <div onClick={() => !busy && setMessageTo(null)} style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(20, 27, 45, 0.5)' }} />
+          <section role="dialog" aria-modal="true" aria-labelledby="msg-title" style={{ position: 'absolute', zIndex: 21, left: '50%', top: 260, transform: 'translateX(-50%)', width: 440, maxWidth: 'calc(100% - 32px)', boxSizing: 'border-box', background: '#FFFFFF', borderRadius: 24, padding: '24px 22px 18px', display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 20px 48px rgba(20, 27, 45, 0.25)' }}>
+            <h2 id="msg-title" style={{ margin: 0, fontFamily: "'Playfair Display', serif", fontWeight: 800, fontSize: 22 }}>Message {messageTo.name}</h2>
+            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#4A5468' }}>
+              They’ll get this in their Booqly chat.
+            </p>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#3A4356' }}>Message</span>
+              <textarea
+                rows={4}
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                placeholder="Type your message…"
+                disabled={busy}
+                style={{ border: '1px solid #8A94A6', borderRadius: 12, padding: '10px 12px', font: 'inherit', fontSize: 15, resize: 'vertical', outline: 'none', color: '#141B2D', background: '#FFFFFF' }}
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <button type="button" disabled={busy} onClick={() => setMessageTo(null)} style={{ height: 48, borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Cancel</button>
+              <button type="button" disabled={busy || !messageText.trim()} onClick={runSendMessage} style={{ height: 48, borderRadius: 12, border: 'none', background: '#3D6698', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#FFFFFF', cursor: busy || !messageText.trim() ? 'not-allowed' : 'pointer', opacity: busy || !messageText.trim() ? 0.7 : 1 }}>
+                {busy ? 'Sending…' : 'Send'}
               </button>
             </div>
           </section>

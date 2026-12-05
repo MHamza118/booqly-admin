@@ -19,6 +19,7 @@ import {
   formatNumber,
   formatTimelineWhen,
   initialsFromName,
+  sendUserMessage,
   statusChipStyle,
 } from '../../lib/bookings';
 
@@ -82,6 +83,8 @@ export default function PhoneBookings() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [messageTo, setMessageTo] = useState(null);
+  const [messageText, setMessageText] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -193,6 +196,36 @@ export default function PhoneBookings() {
     setConfirm(null);
     flash(`${result.booking.code} cancelled.`);
     setRetryKey((k) => k + 1);
+  }
+
+  function openMessage(user) {
+    if (!user?.id) return;
+    setMessageText('');
+    setMessageTo({ id: user.id, name: user.name || 'User' });
+  }
+
+  async function runSendMessage() {
+    if (!messageTo || busy) return;
+    const text = messageText.trim();
+    if (!text) {
+      flash('Enter a message before sending.');
+      return;
+    }
+    setBusy(true);
+    const result = await sendUserMessage(messageTo.id, text);
+    setBusy(false);
+    if (result.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!result.ok) {
+      flash(result.message || 'Unable to send this message.');
+      return;
+    }
+    const name = messageTo.name;
+    setMessageTo(null);
+    setMessageText('');
+    flash(`Message sent to ${name}.`);
   }
 
   const listView = !selectedId;
@@ -396,6 +429,9 @@ export default function PhoneBookings() {
                     <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{sel.client.name}</span>
                     <span style={{ display: 'block', fontSize: 13, color: '#4A5468' }}>Client · {sel.client.email || '—'}</span>
                   </span>
+                  {sel.client.id ? (
+                    <button type="button" onClick={() => openMessage(sel.client)} style={{ height: 44, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Message</button>
+                  ) : null}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E3E8F0', borderRadius: 14 }}>
                   <span style={avatarStyle(sel.provider.typeLabel, 36)}>{initialsFromName(sel.provider.name)}</span>
@@ -403,6 +439,9 @@ export default function PhoneBookings() {
                     <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{sel.provider.name}</span>
                     <span style={{ display: 'block', fontSize: 13, color: '#4A5468' }}>{sel.provider.typeLabel}</span>
                   </span>
+                  {sel.provider.id ? (
+                    <button type="button" onClick={() => openMessage(sel.provider)} style={{ height: 44, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Message</button>
+                  ) : null}
                 </div>
               </div>
 
@@ -477,6 +516,33 @@ export default function PhoneBookings() {
               <button type="button" disabled={busy} onClick={() => setConfirm(null)} style={{ height: 48, borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Keep booking</button>
               <button type="button" disabled={busy} onClick={runCancel} style={{ height: 48, borderRadius: 12, border: 'none', background: '#A8457A', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#FFFFFF', cursor: 'pointer' }}>
                 {busy ? 'Cancelling…' : 'Cancel booking'}
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {messageTo ? (
+        <>
+          <div onClick={() => !busy && setMessageTo(null)} style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(20, 27, 45, 0.5)' }} />
+          <section role="dialog" aria-modal="true" style={{ position: 'absolute', zIndex: 21, left: 16, right: 16, top: 160, boxSizing: 'border-box', background: '#FFFFFF', borderRadius: 24, padding: '24px 22px 18px', display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 20px 48px rgba(20, 27, 45, 0.25)' }}>
+            <h2 style={{ margin: 0, fontFamily: "'Playfair Display', serif", fontWeight: 800, fontSize: 22 }}>Message {messageTo.name}</h2>
+            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#4A5468' }}>They’ll get this in their Booqly chat.</p>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#3A4356' }}>Message</span>
+              <textarea
+                rows={4}
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                placeholder="Type your message…"
+                disabled={busy}
+                style={{ border: '1px solid #8A94A6', borderRadius: 12, padding: '10px 12px', font: 'inherit', fontSize: 15, resize: 'vertical', outline: 'none', color: '#141B2D', background: '#FFFFFF' }}
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <button type="button" disabled={busy} onClick={() => setMessageTo(null)} style={{ height: 48, borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Cancel</button>
+              <button type="button" disabled={busy || !messageText.trim()} onClick={runSendMessage} style={{ height: 48, borderRadius: 12, border: 'none', background: '#3D6698', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#FFFFFF', cursor: busy || !messageText.trim() ? 'not-allowed' : 'pointer', opacity: busy || !messageText.trim() ? 0.7 : 1 }}>
+                {busy ? 'Sending…' : 'Send'}
               </button>
             </div>
           </section>
