@@ -526,7 +526,7 @@ export default function Users() {
             </h2>
             <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#4A5468' }}>
               {confirm.type === 'delete'
-                ? 'This soft-deletes their account. This action cannot be undone from here.'
+                ? 'This permanently deletes the user from the database. This cannot be undone.'
                 : 'They won’t be able to log in until you unsuspend them.'}
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
