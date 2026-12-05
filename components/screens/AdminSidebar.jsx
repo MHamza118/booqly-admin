@@ -1,8 +1,10 @@
 'use client';
 /* Generated from the Booqly Admin Panel design (AdminSidebar.dc.html). Edit freely. */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { DCLogic, useLogic, css } from '../../lib/dc';
+import { getAdminSession, logoutAdmin } from '../../lib/auth';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -32,6 +34,26 @@ class Logic extends DCLogic {
 
 export default function AdminSidebar(props) {
   const v = useLogic(Logic, props);
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [admin, setAdmin] = useState({ name: 'Admin', initial: 'A' });
+
+  useEffect(() => {
+    const session = getAdminSession();
+    const name = session?.user?.name || 'Admin';
+    setAdmin({
+      name,
+      initial: name.trim().charAt(0).toUpperCase() || 'A',
+    });
+  }, []);
+
+  function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    logoutAdmin();
+    router.replace('/login/');
+  }
+
   return (
 <nav className="adm-nav" aria-label="Admin" style={{ width: "240px", height: "100vh", position: "sticky", top: "0", overflowY: "auto", boxSizing: "border-box", background: "#FFFFFF", padding: "28px 16px", display: "flex", flexDirection: "column", gap: "6px", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
   <div style={{ display: "flex", alignItems: "baseline", gap: "8px", padding: "0 10px 24px" }}>
@@ -45,9 +67,42 @@ export default function AdminSidebar(props) {
       {i.hasBadge ? (<><span className="adm-badge" style={{ minWidth: "22px", height: "22px", padding: "0 6px", boxSizing: "border-box", borderRadius: "999px", background: "#A8457A", color: "#FFFFFF", fontSize: "12px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center" }}>{i.badge}</span></>) : null}
     </Link>
   </React.Fragment>))}
-  <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "10px", padding: "12px", borderRadius: "14px", background: "#F4F6FB" }}>
-    <span style={{ width: "36px", height: "36px", borderRadius: "50%", background: "#3D6698", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", fontWeight: "600" }}>A</span>
-    <span className="adm-hide" style={{ minWidth: "0" }}><span style={{ display: "block", fontSize: "14px", fontWeight: "600" }}>[Admin name]</span><span className="adm-hide" style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>Owner · full access</span></span>
+  <div style={{ marginTop: "auto", display: "grid", gap: "8px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px", borderRadius: "14px", background: "#F4F6FB" }}>
+      <span style={{ width: "36px", height: "36px", borderRadius: "50%", background: "#3D6698", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", fontWeight: "600" }}>{admin.initial}</span>
+      <span className="adm-hide" style={{ minWidth: "0" }}>
+        <span style={{ display: "block", fontSize: "14px", fontWeight: "600", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{admin.name}</span>
+        <span className="adm-hide" style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>Owner · full access</span>
+      </span>
+    </div>
+    <button
+      type="button"
+      onClick={handleLogout}
+      disabled={loggingOut}
+      title="Log out"
+      style={{
+        height: 40,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        border: '1px solid #E3E8F0',
+        borderRadius: 12,
+        background: '#FFFFFF',
+        color: '#7A2752',
+        fontSize: 13,
+        fontWeight: 600,
+        fontFamily: 'inherit',
+        cursor: loggingOut ? 'not-allowed' : 'pointer',
+        opacity: loggingOut ? 0.7 : 1,
+        padding: '0 12px',
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+      </svg>
+      <span className="adm-hide">{loggingOut ? 'Logging out…' : 'Log out'}</span>
+    </button>
   </div>
 </nav>
   );
