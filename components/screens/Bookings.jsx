@@ -1,297 +1,622 @@
 'use client';
-/* Generated from the Booqly Admin Panel design (Bookings.dc.html). Edit freely. */
-import React from 'react';
+/* Bookings admin — live /admin/bookings data. */
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { DCLogic, useLogic, css } from '../../lib/dc';
+import { useRouter } from 'next/navigation';
 import AdminSidebar from './AdminSidebar';
+import {
+  BOOKING_FILTERS,
+  BOOKING_PERIODS,
+  avatarStyle,
+  bookingsToCsv,
+  cancelBooking,
+  fetchBookingDetail,
+  fetchBookingSummary,
+  fetchBookings,
+  formatBookingDate,
+  formatBookingTime,
+  formatDuration,
+  formatMoney,
+  formatNumber,
+  formatTimelineWhen,
+  initialsFromName,
+  statusChipStyle,
+} from '../../lib/bookings';
 
-class Logic extends DCLogic {
-  constructor(props) {
-    super(props);
-    this.state = { filter: 'all', q: '', sel: 'BQ-10482', refunded: {}, cancelled: {}, resolved: {}, asked: {}, toast: '', confirm: null, log: {}, undoSnap: null, sortKey: 'date', sortDir: 'desc', period: 'This month' };
-  }
-  renderVals() {
-    const PILL = (on) => 'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' + (on ? 'border: none; background: #141B2D; color: #FFFFFF; font-weight: 600' : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #141B2D; font-weight: 500');
+const ISSUE_CHIP = {
+  display: 'inline-block',
+  flexShrink: 0,
+  padding: '3px 10px',
+  borderRadius: 999,
+  fontSize: 12,
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+  background: '#FBE1EC',
+  color: '#7A2752',
+};
 
-    const ME = 'You (Owner)';
-    const flash = (msg, snap) => {
-      const id = Date.now() + Math.random();
-      this.setState({ toast: msg, toastId: id, undoSnap: snap || null });
-      setTimeout(() => { if (this.state.toastId === id) this.setState({ toast: '', undoSnap: null }); }, 6000);
-    };
-    const ask = (cf) => this.setState({ confirm: cf });
-    const addLog = (id, what) => ({ ...(this.state.log || {}), [id]: [{ who: ME, what, when: 'Just now' }, ...((this.state.log || {})[id] || [])] });
-    const helperVals = {
-      cfOpen: !!this.state.confirm, cf: this.state.confirm || {},
-      cfBtnStyle: 'height: 48px; border-radius: 12px; border: none; font: inherit; font-size: 15px; font-weight: 600; color: #FFFFFF; cursor: pointer; background: ' + ((this.state.confirm || {}).danger ? '#A8457A' : '#3D6698'),
-      closeConfirm: () => this.setState({ confirm: null }),
-      doConfirm: () => { const c = this.state.confirm; this.setState({ confirm: null }); if (c && c.run) c.run(); },
-      hasToast: !!this.state.toast, toast: this.state.toast || '', canUndo: !!this.state.undoSnap,
-      undo: () => this.setState({ ...(this.state.undoSnap || {}), undoSnap: null, toast: 'Undone. Nothing was changed.', toastId: 0 }),
-      closeToast: () => this.setState({ toast: '', undoSnap: null })
-    };
-    const raw = [
-      { id: 'BQ-10482', baseLog: [['Sara (Billing)', 'linked the support ticket and checked Stripe', 'Nov 18, 9:52 AM']], policy: 'Deposit refundable up to 24h before', refundOk: true, client: 'Brianna Thomas', clientType: 'Client', clientEmail: 'brianna.t@example.com', provider: 'Jasmine Cole', providerType: 'Solo pro', service: 'Silk press', date: 'Nov 14, 2026', time: '10:00 AM', dur: '1 hr 30 min', price: 45, deposit: 15, paid: 90, method: 'Visa •• 4821', source: 'App', status: 'Completed',
-        issue: { kind: 'Payment issue', text: 'Client says she was charged twice for this booking.', ticket: 'Charged twice for one booking', state: 'Open' },
-        timeline: [['Nov 10, 4:12 PM', 'Booked in app · $15 deposit paid'], ['Nov 14, 10:02 AM', 'Checked in'], ['Nov 14, 11:35 AM', 'Marked completed · $30 balance charged'], ['Nov 14, 11:35 AM', 'Duplicate charge $45 detected'], ['Nov 18, 9:20 AM', 'Client opened support ticket']] },
-      { id: 'BQ-10497', policy: 'Deposit refundable up to 48h before', refundOk: true, client: 'Quincy Batson', clientType: 'Client', clientEmail: 'client@example.com', provider: 'Jasmine Cole', providerType: 'Solo pro', service: 'Hair styling', date: 'Dec 2, 2026', time: '2:00 PM', dur: '2 hr 35 min', price: 200, deposit: 50, paid: 50, method: 'Apple Pay', source: 'App', status: 'Upcoming',
-        issue: { kind: 'Off-platform payment', text: 'Provider asked the client to pay the $150 balance on Cash App instead of through Booqly.', ticket: null, state: 'Open' },
-        timeline: [['Nov 25, 6:40 PM', 'Booked in app · $50 deposit paid'], ['Nov 26, 9:00 AM', 'Provider confirmed'], ['Nov 29, 1:20 PM', 'Client reported a chat message']] },
-      { id: 'BQ-10455', baseLog: [['Omar (Support)', 'asked the provider for call records', 'Nov 14, 10:05 AM']], policy: 'Deposits are non-refundable', refundOk: false, client: 'Nia Okafor', clientType: 'Client', clientEmail: 'nia.o@example.com', provider: 'Simone Grant', providerType: 'Solo pro', service: 'Knotless braids', date: 'Nov 12, 2026', time: '9:00 AM', dur: '5 hr', price: 220, deposit: 60, paid: 60, method: 'Mastercard •• 1190', source: 'Web', status: 'No-show',
-        issue: { kind: 'Dispute', text: 'Client says she cancelled by phone and wants the $60 deposit back. Provider says no cancellation was received.', ticket: null, state: 'Open' },
-        timeline: [['Nov 5, 1:15 PM', 'Booked on web · $60 deposit paid'], ['Nov 12, 9:30 AM', 'Provider marked no-show · deposit kept'], ['Nov 13, 8:05 PM', 'Client reported the booking']] },
-      { id: 'BQ-10470', policy: 'No deposit taken', refundOk: false, client: 'Daniela Ruiz', clientType: 'Client', clientEmail: 'daniela.r@example.com', provider: 'Christine (Glow Suites ATL)', providerType: 'Team member', service: 'Gel manicure', date: 'Nov 16, 2026', time: '4:30 PM', dur: '1 hr', price: 55, deposit: 0, paid: 0, method: 'Pay at venue', source: 'App', status: 'Cancelled', issue: null,
-        timeline: [['Nov 11, 10:20 AM', 'Booked in app · no deposit'], ['Nov 15, 7:10 PM', 'Cancelled by provider · client notified']] },
-      { id: 'BQ-10501', policy: 'Deposit refundable up to 24h before', refundOk: true, client: 'Brianna Thomas', clientType: 'Client', clientEmail: 'brianna.t@example.com', provider: 'Kayla Moore', providerType: 'Solo pro', service: 'Acrylic full set', date: 'Dec 5, 2026', time: '11:00 AM', dur: '2 hr', price: 70, deposit: 20, paid: 20, method: 'Visa •• 4821', source: 'App', status: 'Upcoming', issue: null,
-        timeline: [['Nov 27, 3:05 PM', 'Booked in app · $20 deposit paid']] },
-      { id: 'BQ-10463', policy: 'No refunds after the service', refundOk: false, client: 'Tasha Green', clientType: 'Client', clientEmail: 'tasha.g@example.com', provider: 'Christine (Glow Suites ATL)', providerType: 'Team member', service: 'Lash extensions', date: 'Nov 15, 2026', time: '1:00 PM', dur: '2 hr', price: 120, deposit: 30, paid: 120, method: 'Cash + deposit', source: 'Web', status: 'Completed',
-        issue: { kind: 'Reported', text: 'Client left a 1-star review saying the lashes fell out within 3 days.', ticket: null, state: 'Reviewing' },
-        timeline: [['Nov 9, 12:00 PM', 'Booked on web · $30 deposit paid'], ['Nov 15, 3:05 PM', 'Completed · $90 paid in cash'], ['Nov 19, 10:40 AM', '1-star review reported']] },
-      { id: 'BQ-10439', policy: 'No refunds after the service', refundOk: false, client: 'Quincy Batson', clientType: 'Client', clientEmail: 'client@example.com', provider: 'Jasmine Cole', providerType: 'Solo pro', service: 'Makeup', date: 'Nov 8, 2026', time: '6:00 PM', dur: '2 hr', price: 1000, deposit: 200, paid: 1000, method: 'PayPal', source: 'App', status: 'Completed', issue: null,
-        timeline: [['Oct 30, 2:30 PM', 'Booked in app · $200 deposit paid'], ['Nov 8, 8:05 PM', 'Completed · $800 balance charged'], ['Nov 9, 9:00 AM', 'Client left a 5-star review']] },
-      { id: 'BQ-10488', policy: 'Deposit refundable up to 24h before', refundOk: false, client: 'Aaliyah Brooks', clientType: 'Client', clientEmail: 'aaliyah.b@example.com', provider: 'Simone Grant', providerType: 'Solo pro', service: 'Silk press', date: 'Nov 20, 2026', time: '3:00 PM', dur: '1 hr 30 min', price: 65, deposit: 20, paid: 20, method: 'Apple Pay', source: 'App', status: 'Cancelled',
-        issue: { kind: 'Refund request', text: 'Client cancelled 3 hours before and asks for the $20 deposit back. Policy: deposits are kept within 24 hours.', ticket: null, state: 'Open' },
-        timeline: [['Nov 17, 5:50 PM', 'Booked in app · $20 deposit paid'], ['Nov 20, 12:02 PM', 'Cancelled by client · deposit kept'], ['Nov 20, 12:10 PM', 'Client asked for a refund']] }
-    ];
-    const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0 });
-    const chip = (bg, fg) => 'display: inline-block; flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: ' + bg + '; color: ' + fg;
-    const statusStyles = { Upcoming: chip('#E4ECF7', '#1F3F66'), Completed: chip('#3D6698', '#FFFFFF'), Cancelled: chip('#EEF1F6', '#3A4356'), 'No-show': chip('#FBE1EC', '#7A2752') };
-    const avColors = { Client: '#4A70A3', 'Solo pro': '#A8457A', 'Team member': '#3D6698' };
-    const ini = (n) => n.replace(/\(.*\)/, '').trim().split(' ').map((w) => w[0]).slice(0, 2).join('');
-    const av = (type, size) => 'width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; background: ' + avColors[type] + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: ' + Math.round(size * 0.36) + 'px; font-weight: 600; flex-shrink: 0';
-    const st = this.state;
-    const all = raw.map((b) => {
-      const issueState = b.issue ? (st.resolved[b.id] ? 'Resolved' : b.issue.state) : null;
-      const status = st.cancelled[b.id] ? 'Cancelled' : b.status;
-      const refunded = st.refunded[b.id] || 0;
-      return { ...b, status, issueState, refunded, hasIssue: !!b.issue && issueState !== 'Resolved' };
-    });
-    const filterDefs = [['all', 'All'], ['Upcoming', 'Upcoming'], ['Completed', 'Completed'], ['Cancelled', 'Cancelled'], ['No-show', 'No-shows'], ['issue', 'Has issue']];
-    const q = (st.q || '').toLowerCase();
-    const list = all.filter((b) => (st.filter === 'all' || (st.filter === 'issue' ? b.hasIssue : b.status === st.filter)) && (!q || (b.client + ' ' + b.provider + ' ' + b.id + ' ' + b.service).toLowerCase().includes(q)));
-    const decorate = (b) => ({
-      ...b,
-      clientIni: ini(b.client), providerIni: ini(b.provider),
-      clientAv: av(b.clientType, 36), providerAv: av(b.providerType, 36),
-      clientAvSm: av(b.clientType, 28),
-      priceLabel: money(b.price), depositLabel: b.deposit ? money(b.deposit) : 'None', paidLabel: money(b.paid),
-      refundLabel: b.refunded ? '−' + money(b.refunded) : '—',
-      statusStyle: statusStyles[b.status],
-      issueKind: b.issue ? b.issue.kind : '', issueText: b.issue ? b.issue.text : '',
-      issueTicket: b.issue && b.issue.ticket ? b.issue.ticket : '', hasTicket: !!(b.issue && b.issue.ticket),
-      issueStateStyle: b.issueState === 'Resolved' ? chip('#E4ECF7', '#1F3F66') : chip('#FFFFFF', '#7A2752'),
-      showIssue: !!b.issue, issueOpen: b.hasIssue,
-      issueChip: chip('#FBE1EC', '#7A2752'),
-      timeline: b.timeline.map((t, i) => ({ when: t[0], what: t[1], dot: 'width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: ' + (i === b.timeline.length - 1 ? '#5F86B9' : '#C9D1DE') })),
-      history2: [...((this.state.log || {})[b.id] || []), ...(b.baseLog || []).map((h) => ({ who: h[0], what: h[1], when: h[2] }))], noHist: !(((this.state.log || {})[b.id] || []).length) && !((b.baseLog || []).length),
-      openLabel: 'Open booking ' + b.id + ', ' + b.service + ' for ' + b.client,
-      rowStyle: 'cursor: pointer; background: ' + (st.sel === b.id ? '#F3F7FC' : 'transparent'),
-      pick: () => this.setState({ sel: b.id })
-    });
-    const counts = { issue: all.filter((b) => b.hasIssue).length };
-
-    const selRaw = all.find((b) => b.id === st.sel);
-    const sel = selRaw ? decorate(selRaw) : {};
-    const refundAmt = selRaw ? (selRaw.issue && selRaw.issue.kind === 'Payment issue' ? selRaw.price : (selRaw.deposit || selRaw.paid)) : 0;
-    const platformError = !!selRaw && !!selRaw.issue && selRaw.issue.kind === 'Payment issue';
-    const refundAllowed = !!selRaw && (platformError || selRaw.refundOk);
-    const filters = filterDefs.map(([id, label]) => {
-      const on = st.filter === id;
-      return { label: id === 'issue' ? label + ' · ' + counts.issue : label, on, style: PILL(on), pick: () => this.setState({ filter: id }) };
-    });
-    const sortBy = (k) => this.setState({ sortKey: k, sortDir: st.sortKey === k && st.sortDir === 'desc' ? 'asc' : 'desc' });
-    const sorted = list.slice().sort((a, b) => { const v = st.sortKey === 'paid' ? a.paid - b.paid : Date.parse(a.date) - Date.parse(b.date); return st.sortDir === 'asc' ? v : -v; });
-    const ariaSort = (k) => st.sortKey === k ? (st.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
-    const arrow = (k) => st.sortKey === k ? (st.sortDir === 'asc' ? '↑' : '↓') : '↕';
-    return {
-      ...helperVals,
-      filters, rows: sorted.map(decorate), empty: list.length === 0,
-      countLabel: list.length + (list.length === 1 ? ' booking' : ' bookings'),
-      pageLabel: list.length ? '1–' + list.length + ' of ' + (st.filter === 'all' && !st.q ? '18,940' : list.length) : '0 results',
-      showMore: st.filter === 'all' && !st.q,
-      sortDate: () => sortBy('date'), sortPaid: () => sortBy('paid'),
-      ariaDate: ariaSort('date'), ariaPaid: ariaSort('paid'), arrowDate: arrow('date'), arrowPaid: arrow('paid'),
-      period: st.period, onPeriod: (e) => this.setState({ period: e.target.value }),
-      exportCsv: () => flash('Exported ' + list.length + ' bookings (' + st.period.toLowerCase() + ') as CSV.'),
-      issueCount: counts.issue,
-      sel, hasSel: !!selRaw, listView: !selRaw, detailView: !!selRaw,
-      back: () => this.setState({ sel: null }),
-      onSearch: (e) => this.setState({ q: e.target.value }),
-      canRefund: !!selRaw && selRaw.paid > 0 && !selRaw.refunded && refundAllowed,
-      refundBlocked: !!selRaw && selRaw.paid > 0 && !selRaw.refunded && !refundAllowed && !(st.asked || {})[selRaw.id],
-      refundAsked: !!selRaw && !!(st.asked || {})[selRaw.id],
-      askProvider: () => { if (!selRaw) return; this.setState({ asked: { ...(st.asked || {}), [selRaw.id]: true }, log: addLog(selRaw.id, 'asked ' + selRaw.provider + ' to allow a refund') }); flash('We asked ' + selRaw.provider + ' to approve a refund for ' + selRaw.id + '.'); },
-      policyNote: platformError ? 'Booqly charged by mistake, so this is always refundable.' : (selRaw ? selRaw.policy : ''),
-      refundBtn: 'Refund ' + money(refundAmt),
-      canCancel: !!selRaw && selRaw.status === 'Upcoming' && selRaw.hasIssue,
-      canResolve: !!selRaw && selRaw.hasIssue,
-      refund: () => selRaw && ask({ title: 'Refund ' + money(refundAmt) + ' to ' + selRaw.client + '?', text: 'It goes back to ' + selRaw.method + ' in 5–10 days and ' + selRaw.client + ' gets an email. A refund can’t be undone.', btn: 'Refund ' + money(refundAmt), run: () => { this.setState({ refunded: { ...this.state.refunded, [selRaw.id]: refundAmt }, log: addLog(selRaw.id, 'refunded ' + money(refundAmt) + ' to ' + selRaw.client) }); flash(money(refundAmt) + ' refunded to ' + selRaw.client + '. Saved in history.'); } }),
-      cancel: () => selRaw && ask({ title: 'Cancel ' + selRaw.id + '?', text: selRaw.client + ' and ' + selRaw.provider + ' will be told by email and push. The time slot opens again. This can’t be undone.', btn: 'Cancel booking', danger: true, run: () => { this.setState({ cancelled: { ...this.state.cancelled, [selRaw.id]: true }, log: addLog(selRaw.id, 'cancelled the booking') }); flash(selRaw.id + ' cancelled. Client and provider were notified.'); } }),
-      resolve: () => { if (!selRaw) return; const snap = { resolved: st.resolved, log: st.log }; this.setState({ resolved: { ...st.resolved, [selRaw.id]: true }, log: addLog(selRaw.id, 'marked the issue resolved') }); flash('Issue on ' + selRaw.id + ' marked resolved.', snap); }
-    };
-  }
+function pillStyle(on) {
+  return {
+    height: 40,
+    padding: '0 16px',
+    borderRadius: 999,
+    font: 'inherit',
+    fontSize: 14,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    border: on ? 'none' : '1px solid #D5DCE7',
+    background: on ? '#141B2D' : '#FFFFFF',
+    color: on ? '#FFFFFF' : '#141B2D',
+    fontWeight: on ? 600 : 500,
+  };
 }
 
-export default function Bookings(props) {
-  const v = useLogic(Logic, props);
+export default function Bookings() {
+  const router = useRouter();
+  const [period, setPeriod] = useState('this_month');
+  const [filter, setFilter] = useState('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const [sortKey, setSortKey] = useState('date');
+  const [sortDir, setSortDir] = useState('desc');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [rows, setRows] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    upcoming: 0,
+    cancelled: 0,
+    noShows: 0,
+    issues: 0,
+  });
+  const [periodLabel, setPeriodLabel] = useState('This month');
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 25,
+  });
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [toast, setToast] = useState('');
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError('');
+      const [listRes, sumRes] = await Promise.all([
+        fetchBookings(
+          { page, limit, period, filter, search },
+          { signal: controller.signal }
+        ),
+        fetchBookingSummary(period, { signal: controller.signal }),
+      ]);
+      if (cancelled || listRes.aborted || sumRes.aborted) return;
+      if (listRes.unauthorized || sumRes.unauthorized) {
+        router.replace('/login/');
+        return;
+      }
+      if (!listRes.ok) {
+        setError(listRes.message || 'Unable to load bookings right now. Please try again.');
+        setRows([]);
+        setPagination({
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: 0,
+          itemsPerPage: limit,
+        });
+        setLoading(false);
+        return;
+      }
+      setRows(listRes.bookings);
+      setPagination(listRes.pagination);
+      if (listRes.period?.label) setPeriodLabel(listRes.period.label);
+      if (sumRes.ok) {
+        setSummary(sumRes.summary);
+        if (sumRes.summary?.period?.label) setPeriodLabel(sumRes.summary.period.label);
+      }
+      setLoading(false);
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [page, limit, period, filter, search, retryKey, router]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function loadDetail() {
+      setDetailLoading(true);
+      const result = await fetchBookingDetail(selectedId, { signal: controller.signal });
+      if (cancelled || result.aborted) return;
+      if (result.unauthorized) {
+        router.replace('/login/');
+        return;
+      }
+      if (!result.ok) {
+        setToast(result.message || 'Unable to load this booking.');
+        setDetail(null);
+        setDetailLoading(false);
+        return;
+      }
+      setDetail(result.booking);
+      setDetailLoading(false);
+    }
+
+    loadDetail();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [selectedId, router]);
+
+  const sortedRows = useMemo(() => {
+    const list = [...rows];
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'paid') cmp = (a.paid || 0) - (b.paid || 0);
+      else cmp = new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime();
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [rows, sortKey, sortDir]);
+
+  const pageLabel = useMemo(() => {
+    if (!pagination.totalItems) return '0 results';
+    const start = (pagination.currentPage - 1) * pagination.itemsPerPage + 1;
+    const end = Math.min(
+      pagination.currentPage * pagination.itemsPerPage,
+      pagination.totalItems
+    );
+    return `${start}–${end} of ${pagination.totalItems.toLocaleString('en-US')}`;
+  }, [pagination]);
+
+  function flash(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 5000);
+  }
+
+  function toggleSort(key) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortKey(key);
+      setSortDir('desc');
+    }
+  }
+
+  function exportCsv() {
+    if (!rows.length) {
+      flash('No bookings to export on this page.');
+      return;
+    }
+    const csv = bookingsToCsv(rows);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `booqly-bookings-page-${pagination.currentPage}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash(`Exported ${rows.length} bookings as CSV.`);
+  }
+
+  async function runCancel() {
+    if (!detail || busy) return;
+    setBusy(true);
+    const result = await cancelBooking(detail.id);
+    setBusy(false);
+    if (result.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!result.ok) {
+      flash(result.message || 'Unable to cancel this booking.');
+      setConfirm(null);
+      return;
+    }
+    setDetail(result.booking);
+    setRows((prev) =>
+      prev.map((b) => (b.id === result.booking.id ? { ...b, ...result.booking } : b))
+    );
+    setConfirm(null);
+    flash(`${result.booking.code} cancelled.`);
+    setRetryKey((k) => k + 1);
+  }
+
+  const sel = detail;
+  const canCancel = !!sel && sel.canCancel;
+
   return (
-<div style={{ position: "relative", minHeight: "100vh", display: "flex", flexWrap: "wrap", background: "#F4F6FB", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
-  <div className="adm-side" style={{ flex: "0 0 240px", background: "#FFFFFF", borderRight: "1px solid #E3E8F0" }}>
-    <AdminSidebar active="bookings" />
-  </div>
-
-  <main style={{ flex: "999 1 560px", minWidth: "0", padding: "32px 36px 48px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "20px", maxWidth: "1280px" }}>
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px" }}>
-      <div style={{ flexGrow: "1" }}>
-        <h1 style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "30px" }}>Bookings</h1>
-        <p style={{ margin: "4px 0 0", fontSize: "15px", color: "#4A5468" }}>Every booking made in Booqly · {v.period}</p>
+    <div style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: '#F4F6FB', fontFamily: "'Outfit', system-ui, sans-serif", color: '#141B2D' }}>
+      <div className="adm-side" style={{ flex: '0 0 240px', background: '#FFFFFF', borderRight: '1px solid #E3E8F0' }}>
+        <AdminSidebar active="bookings" />
       </div>
-      <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: "600", color: "#3A4356" }}><span>Period</span><select aria-label="Period" onChange={v.onPeriod} style={{ height: "44px", border: "1px solid #8A94A6", borderRadius: "12px", padding: "0 12px", font: "inherit", fontSize: "14px", fontWeight: "500", background: "#FFFFFF", color: "#141B2D" }}><option>This month</option><option>Last 7 days</option><option>Last 30 days</option><option>Last month</option><option>This year</option><option>Custom range…</option></select></label>
-      <button onClick={v.exportCsv} style={{ height: "44px", padding: "0 16px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export CSV</button>
-      <label style={{ height: "44px", width: "320px", maxWidth: "100%", background: "#FFFFFF", border: "1px solid #8A94A6", borderRadius: "12px", display: "flex", alignItems: "center", gap: "10px", padding: "0 14px", color: "#4A5468", boxSizing: "border-box" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-        <input type="search" aria-label="Search bookings" placeholder="Client, provider or booking ID" onInput={v.onSearch} style={{ border: "none", outline: "none", flexGrow: "1", minWidth: "0", font: "inherit", fontSize: "14px", background: "transparent", color: "#141B2D" }} />
-      </label>
-    </div>
 
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "16px" }}>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "18px 20px" }}><div style={{ fontSize: "14px", color: "#4A5468" }}>Bookings</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px" }}>18,940</div></section>
-      <section style={{ background: "#E4ECF7", borderRadius: "16px", padding: "18px 20px" }}><div style={{ fontSize: "14px", color: "#2F5A8A" }}>Upcoming</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#1F3F66" }}>2,410</div></section>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "18px 20px" }}><div style={{ fontSize: "14px", color: "#4A5468" }}>Cancelled · No-shows</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px" }}>1,020 · 310</div></section>
-      <section style={{ background: "#FBE1EC", borderRadius: "16px", padding: "18px 20px" }}><div style={{ fontSize: "14px", color: "#5E2141" }}>Bookings with issues</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#4A1630" }}>{v.issueCount} open</div></section>
-    </div>
-
-    {v.hasToast ? (<>
-      <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 10px 10px 14px", borderRadius: "14px", background: "#141B2D", color: "#FFFFFF", fontSize: "14px" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: "0" }}><path d="m5 12 5 5 9-10"></path></svg>
-        <span style={{ flexGrow: "1" }}>{v.toast}</span>
-        {v.canUndo ? (<><button onClick={v.undo} style={{ height: "36px", padding: "0 14px", border: "none", borderRadius: "10px", background: "rgba(255, 255, 255, 0.16)", font: "inherit", fontSize: "14px", fontWeight: "700", color: "#FFFFFF", cursor: "pointer" }}>Undo</button></>) : null}
-        <button onClick={v.closeToast} aria-label="Dismiss message" style={{ width: "36px", height: "36px", border: "none", borderRadius: "10px", background: "transparent", color: "#FFFFFF", font: "inherit", fontSize: "18px", cursor: "pointer" }}>×</button>
-      </div>
-    </>) : null}
-
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-      {(v.filters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}
-    </div>
-
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-start" }}>
-      <section style={{ flex: "999 1 560px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", overflowX: "auto" }}>
-        <table style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", fontSize: "14px" }}>
-          <thead><tr style={{ textAlign: "left", color: "#4A5468", fontSize: "12px" }}>
-            <th aria-sort={v.ariaDate} style={{ padding: "14px 20px", fontWeight: "600", textAlign: "left" }}><button onClick={v.sortDate} style={{ border: "none", background: "transparent", padding: "4px 0", font: "inherit", fontSize: "12px", fontWeight: "700", color: "#3A4356", cursor: "pointer", display: "inline-flex", gap: "4px", alignItems: "center" }}>BOOKING · DATE <span aria-hidden="true">{v.arrowDate}</span></button></th><th style={{ padding: "14px 12px", fontWeight: "600" }}>CLIENT</th><th style={{ padding: "14px 12px", fontWeight: "600" }}>PROVIDER</th><th aria-sort={v.ariaPaid} style={{ padding: "14px 12px", fontWeight: "600", textAlign: "right" }}><button onClick={v.sortPaid} style={{ border: "none", background: "transparent", padding: "4px 0", font: "inherit", fontSize: "12px", fontWeight: "700", color: "#3A4356", cursor: "pointer", display: "inline-flex", gap: "4px", alignItems: "center" }}>PAID <span aria-hidden="true">{v.arrowPaid}</span></button></th><th style={{ padding: "14px 20px 14px 12px", fontWeight: "600" }}>STATUS</th>
-          </tr></thead>
-          <tbody>
-            {(v.rows || []).map((b, b__i) => (<React.Fragment key={b__i}>
-              <tr onClick={b.pick} style={css(b.rowStyle)}>
-                <td style={{ padding: "12px 20px", borderTop: "1px solid #EDF0F5" }}><button onClick={b.pick} aria-label={b.openLabel} style={{ display: "block", border: "none", background: "transparent", padding: "0", font: "inherit", fontWeight: "600", color: "#141B2D", cursor: "pointer", textAlign: "left" }}>{b.service}</button><span style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>{b.id} · {b.date}, {b.time}</span></td>
-                <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5" }}><span style={{ display: "flex", alignItems: "center", gap: "8px" }}><span style={css(b.clientAvSm)}>{b.clientIni}</span><span style={{ fontWeight: "500" }}>{b.client}</span></span></td>
-                <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5" }}><span style={{ display: "block", fontWeight: "500" }}>{b.provider}</span><span style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>{b.providerType}</span></td>
-                <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5", textAlign: "right", fontWeight: "700" }}>{b.paidLabel}</td>
-                <td style={{ padding: "12px 20px 12px 12px", borderTop: "1px solid #EDF0F5" }}><span style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}><span style={css(b.statusStyle)}>{b.status}</span>{b.issueOpen ? (<><span style={css(b.issueChip)}>⚠ Issue</span></>) : null}</span></td>
-              </tr>
-            </React.Fragment>))}
-          </tbody>
-        </table>
-        {v.empty ? (<><div style={{ padding: "32px 20px", textAlign: "center", fontSize: "15px", color: "#4A5468" }}>No bookings match your search or filter. Try another name, ID or filter.</div></>) : null}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", padding: "12px 20px", borderTop: "1px solid #EDF0F5", fontSize: "14px", color: "#3A4356" }}>
-          <span style={{ flexGrow: "1" }}>Showing <strong>{v.pageLabel}</strong></span>
-          <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>Rows per page <select aria-label="Rows per page" style={{ height: "36px", border: "1px solid #8A94A6", borderRadius: "10px", padding: "0 8px", font: "inherit", fontSize: "14px", background: "#FFFFFF" }}><option>25</option><option>50</option><option>100</option></select></label>
-          <button disabled aria-label="Previous page" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #D5DCE7", background: "#F4F6FB", color: "#8A94A6", font: "inherit", fontSize: "16px", cursor: "not-allowed" }}>‹</button>
-          <button aria-label="Next page" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", color: "#2F5A8A", font: "inherit", fontSize: "16px", cursor: "pointer" }}>›</button>
-        </div>
-      </section>
-
-      {v.hasSel ? (<>
-        <aside aria-label="Booking details" style={{ flex: "1 1 360px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
-          <div style={{ minWidth: "0" }}><div style={{ fontSize: "13px", color: "#4A5468", fontWeight: "600" }}>{v.sel.id}</div><h2 style={{ margin: "2px 0 0", fontSize: "19px", fontWeight: "700" }}>{v.sel.service}</h2><div style={{ marginTop: "2px", fontSize: "14px", color: "#4A5468" }}>{v.sel.date} · {v.sel.time}</div></div>
-          <span style={css(v.sel.statusStyle)}>{v.sel.status}</span>
-        </div>
-
-        {v.sel.showIssue ? (<>
-          <div style={{ background: "#FBE1EC", borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A2752" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17h.01"></path></svg><span style={{ fontSize: "15px", fontWeight: "700", color: "#4A1630", flexGrow: "1" }}>{v.sel.issueKind}</span><span style={css(v.sel.issueStateStyle)}>{v.sel.issueState}</span></div>
-            <div style={{ fontSize: "14px", lineHeight: "1.5", color: "#5E2141" }}>{v.sel.issueText}</div>
-            {v.sel.hasTicket ? (<><Link href="/support" style={{ fontSize: "14px", fontWeight: "600", color: "#7A2752" }}>Support ticket: “{v.sel.issueTicket}” →</Link></>) : null}
+      <main style={{ flex: '999 1 560px', minWidth: 0, padding: '32px 36px 48px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1280 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+          <div style={{ flexGrow: 1 }}>
+            <h1 style={{ margin: 0, fontFamily: "'Playfair Display', serif", fontWeight: 800, fontSize: 30 }}>Bookings</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 15, color: '#4A5468' }}>Every booking made in Booqly · {periodLabel}</p>
           </div>
-        </>) : null}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: '#3A4356' }}>
+            <span>Period</span>
+            <select
+              aria-label="Period"
+              value={period}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                setPage(1);
+                setSelectedId(null);
+              }}
+              style={{ height: 44, border: '1px solid #8A94A6', borderRadius: 12, padding: '0 12px', font: 'inherit', fontSize: 14, fontWeight: 500, background: '#FFFFFF', color: '#141B2D' }}
+            >
+              {BOOKING_PERIODS.map((p) => (
+                <option key={p.key} value={p.key}>{p.label}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={exportCsv} style={{ height: 44, padding: '0 16px', borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, color: '#2F5A8A', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            Export CSV
+          </button>
+          <label style={{ height: 44, width: 320, maxWidth: '100%', background: '#FFFFFF', border: '1px solid #8A94A6', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', color: '#4A5468', boxSizing: 'border-box' }}>
+            <input
+              type="search"
+              aria-label="Search bookings"
+              placeholder="Client, provider or booking ID"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              style={{ border: 'none', outline: 'none', flexGrow: 1, minWidth: 0, font: 'inherit', fontSize: 14, background: 'transparent', color: '#141B2D' }}
+            />
+          </label>
+        </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", border: "1px solid #E3E8F0", borderRadius: "14px" }}>
-            <span style={css(v.sel.clientAv)}>{v.sel.clientIni}</span>
-            <span style={{ flexGrow: "1", minWidth: "0" }}><span style={{ display: "block", fontSize: "15px", fontWeight: "600" }}>{v.sel.client}</span><span style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>Client · {v.sel.clientEmail}</span></span>
-            <button style={{ height: "34px", padding: "0 12px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#2F5A8A" }}>Message</button>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
+          <section style={{ background: '#FFFFFF', border: '1px solid #E3E8F0', borderRadius: 16, padding: '18px 20px' }}>
+            <div style={{ fontSize: 14, color: '#4A5468' }}>Bookings</div>
+            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>{loading ? '—' : formatNumber(summary.total)}</div>
+          </section>
+          <section style={{ background: '#E4ECF7', borderRadius: 16, padding: '18px 20px' }}>
+            <div style={{ fontSize: 14, color: '#2F5A8A' }}>Upcoming</div>
+            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4, color: '#1F3F66' }}>{loading ? '—' : formatNumber(summary.upcoming)}</div>
+          </section>
+          <section style={{ background: '#FFFFFF', border: '1px solid #E3E8F0', borderRadius: 16, padding: '18px 20px' }}>
+            <div style={{ fontSize: 14, color: '#4A5468' }}>Cancelled · No-shows</div>
+            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>
+              {loading ? '—' : `${formatNumber(summary.cancelled)} · ${formatNumber(summary.noShows)}`}
+            </div>
+          </section>
+          <section style={{ background: '#FBE1EC', borderRadius: 16, padding: '18px 20px' }}>
+            <div style={{ fontSize: 14, color: '#5E2141' }}>Bookings with issues</div>
+            <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4, color: '#4A1630' }}>
+              {loading ? '—' : `${formatNumber(summary.issues)} open`}
+            </div>
+          </section>
+        </div>
+
+        {toast ? (
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 14, background: '#141B2D', color: '#FFFFFF', fontSize: 14 }}>
+            <span style={{ flexGrow: 1 }}>{toast}</span>
+            <button type="button" onClick={() => setToast('')} aria-label="Dismiss" style={{ border: 'none', background: 'transparent', color: '#FFFFFF', fontSize: 18, cursor: 'pointer' }}>×</button>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", border: "1px solid #E3E8F0", borderRadius: "14px" }}>
-            <span style={css(v.sel.providerAv)}>{v.sel.providerIni}</span>
-            <span style={{ flexGrow: "1", minWidth: "0" }}><span style={{ display: "block", fontSize: "15px", fontWeight: "600" }}>{v.sel.provider}</span><span style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>{v.sel.providerType}</span></span>
-            <button style={{ height: "34px", padding: "0 12px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#2F5A8A" }}>Message</button>
+        ) : null}
+
+        {error ? (
+          <div style={{ borderRadius: 12, background: '#FBE1EC', color: '#7A2752', padding: '12px 14px', fontWeight: 600, fontSize: 14 }}>
+            {error}
+            <button type="button" onClick={() => setRetryKey((k) => k + 1)} style={{ marginLeft: 12, border: 'none', background: 'transparent', color: '#1F3F66', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Retry
+            </button>
           </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {BOOKING_FILTERS.map((f) => {
+            const on = filter === f.id;
+            const label = f.id === 'issue' ? `${f.label} · ${summary.issues}` : f.label;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setFilter(f.id);
+                  setPage(1);
+                  setSelectedId(null);
+                }}
+                style={pillStyle(on)}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px" }}>
-          <div style={{ background: "#F4F6FB", borderRadius: "12px", padding: "10px 12px" }}><div style={{ fontSize: "12px", color: "#4A5468" }}>Duration</div><div style={{ fontSize: "15px", fontWeight: "700" }}>{v.sel.dur}</div></div>
-          <div style={{ background: "#F4F6FB", borderRadius: "12px", padding: "10px 12px" }}><div style={{ fontSize: "12px", color: "#4A5468" }}>Booked via</div><div style={{ fontSize: "15px", fontWeight: "700" }}>{v.sel.source}</div></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+          <section style={{ flex: '999 1 560px', minWidth: 0, background: '#FFFFFF', border: '1px solid #E3E8F0', borderRadius: 16, overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead>
+                <tr style={{ textAlign: 'left', color: '#4A5468', fontSize: 12 }}>
+                  <th style={{ padding: '14px 20px', fontWeight: 600 }}>
+                    <button type="button" onClick={() => toggleSort('date')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer' }}>
+                      BOOKING · DATE {sortKey === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                    </button>
+                  </th>
+                  <th style={{ padding: '14px 12px', fontWeight: 600 }}>CLIENT</th>
+                  <th style={{ padding: '14px 12px', fontWeight: 600 }}>PROVIDER</th>
+                  <th style={{ padding: '14px 12px', fontWeight: 600, textAlign: 'right' }}>
+                    <button type="button" onClick={() => toggleSort('paid')} style={{ border: 'none', background: 'transparent', padding: '4px 0', font: 'inherit', fontSize: 12, fontWeight: 700, color: '#3A4356', cursor: 'pointer' }}>
+                      PAID {sortKey === 'paid' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                    </button>
+                  </th>
+                  <th style={{ padding: '14px 20px 14px 12px', fontWeight: 600 }}>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '32px 20px', textAlign: 'center', color: '#4A5468' }}>Loading bookings…</td>
+                  </tr>
+                ) : sortedRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '32px 20px', textAlign: 'center', color: '#4A5468' }}>No bookings match your search or filter.</td>
+                  </tr>
+                ) : (
+                  sortedRows.map((b) => {
+                    const selected = selectedId === b.id;
+                    return (
+                      <tr
+                        key={b.id}
+                        onClick={() => setSelectedId(b.id)}
+                        style={{ cursor: 'pointer', background: selected ? '#F3F7FC' : 'transparent' }}
+                      >
+                        <td style={{ padding: '12px 20px', borderTop: '1px solid #EDF0F5' }}>
+                          <span style={{ display: 'block', fontWeight: 600 }}>{b.service}</span>
+                          <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>
+                            {b.code} · {formatBookingDate(b.dateTime)}, {formatBookingTime(b.dateTime)}
+                          </span>
+                        </td>
+                        <td style={{ padding: 12, borderTop: '1px solid #EDF0F5' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={avatarStyle(b.client.typeLabel, 28)}>{initialsFromName(b.client.name)}</span>
+                            <span style={{ fontWeight: 500 }}>{b.client.name}</span>
+                          </span>
+                        </td>
+                        <td style={{ padding: 12, borderTop: '1px solid #EDF0F5' }}>
+                          <span style={{ display: 'block', fontWeight: 500 }}>{b.provider.name}</span>
+                          <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>{b.provider.typeLabel}</span>
+                        </td>
+                        <td style={{ padding: 12, borderTop: '1px solid #EDF0F5', textAlign: 'right', fontWeight: 700 }}>
+                          {formatMoney(b.paid)}
+                        </td>
+                        <td style={{ padding: '12px 20px 12px 12px', borderTop: '1px solid #EDF0F5' }}>
+                          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={statusChipStyle(b.statusLabel)}>{b.statusLabel}</span>
+                            {b.hasIssue ? <span style={ISSUE_CHIP}>⚠ Issue</span> : null}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 20px', borderTop: '1px solid #EDF0F5', fontSize: 14, color: '#3A4356' }}>
+              <span style={{ flexGrow: 1 }}>Showing <strong>{pageLabel}</strong></span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                Rows per page
+                <select
+                  aria-label="Rows per page"
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  style={{ height: 36, border: '1px solid #8A94A6', borderRadius: 10, padding: '0 8px', font: 'inherit', fontSize: 14, background: '#FFFFFF' }}
+                >
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={pagination.currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Previous page"
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  border: '1px solid #D5DCE7',
+                  background: pagination.currentPage <= 1 ? '#F4F6FB' : '#FFFFFF',
+                  color: pagination.currentPage <= 1 ? '#8A94A6' : '#2F5A8A',
+                  font: 'inherit',
+                  fontSize: 16,
+                  cursor: pagination.currentPage <= 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                disabled={pagination.currentPage >= pagination.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                aria-label="Next page"
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  border: '1px solid #3D6698',
+                  background: '#FFFFFF',
+                  color: pagination.currentPage >= pagination.totalPages ? '#8A94A6' : '#2F5A8A',
+                  font: 'inherit',
+                  fontSize: 16,
+                  cursor: pagination.currentPage >= pagination.totalPages ? 'not-allowed' : 'pointer',
+                }}
+              >
+                ›
+              </button>
+            </div>
+          </section>
+
+          {selectedId ? (
+            <aside aria-label="Booking details" style={{ flex: '1 1 360px', minWidth: 0, background: '#FFFFFF', border: '1px solid #E3E8F0', borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {detailLoading || !sel ? (
+                <div style={{ padding: 24, textAlign: 'center', color: '#4A5468' }}>Loading booking…</div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, color: '#4A5468', fontWeight: 600 }}>{sel.code}</div>
+                      <h2 style={{ margin: '2px 0 0', fontSize: 19, fontWeight: 700 }}>{sel.service}</h2>
+                      <div style={{ marginTop: 2, fontSize: 14, color: '#4A5468' }}>
+                        {formatBookingDate(sel.dateTime)} · {formatBookingTime(sel.dateTime)}
+                      </div>
+                    </div>
+                    <span style={statusChipStyle(sel.statusLabel)}>{sel.statusLabel}</span>
+                  </div>
+
+                  {sel.hasIssue && sel.issue ? (
+                    <div style={{ background: '#FBE1EC', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: '#4A1630', flexGrow: 1 }}>{sel.issue.kind}</span>
+                        <span style={{ ...ISSUE_CHIP, background: '#FFFFFF' }}>{sel.issue.state}</span>
+                      </div>
+                      <div style={{ fontSize: 14, lineHeight: 1.5, color: '#5E2141' }}>{sel.issue.text}</div>
+                    </div>
+                  ) : null}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E3E8F0', borderRadius: 14 }}>
+                      <span style={avatarStyle(sel.client.typeLabel, 36)}>{initialsFromName(sel.client.name)}</span>
+                      <span style={{ flexGrow: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{sel.client.name}</span>
+                        <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>Client · {sel.client.email || '—'}</span>
+                      </span>
+                      {sel.client.id ? (
+                        <Link href="/users" style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', fontSize: 13, fontWeight: 600, color: '#2F5A8A', display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+                          View
+                        </Link>
+                      ) : null}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid #E3E8F0', borderRadius: 14 }}>
+                      <span style={avatarStyle(sel.provider.typeLabel, 36)}>{initialsFromName(sel.provider.name)}</span>
+                      <span style={{ flexGrow: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{sel.provider.name}</span>
+                        <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>{sel.provider.typeLabel}</span>
+                      </span>
+                      {sel.provider.id ? (
+                        <Link href="/users" style={{ height: 34, padding: '0 12px', borderRadius: 10, border: '1px solid #3D6698', background: '#FFFFFF', fontSize: 13, fontWeight: 600, color: '#2F5A8A', display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+                          View
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                    <div style={{ background: '#F4F6FB', borderRadius: 12, padding: '10px 12px' }}>
+                      <div style={{ fontSize: 12, color: '#4A5468' }}>Duration</div>
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>{formatDuration(sel.durationMins)}</div>
+                    </div>
+                    <div style={{ background: '#F4F6FB', borderRadius: 12, padding: '10px 12px' }}>
+                      <div style={{ fontSize: 12, color: '#4A5468' }}>Payment status</div>
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>{sel.paymentStatus || '—'}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ background: '#F4F6FB', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>Payment</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#4A5468' }}>Service price</span><span style={{ fontWeight: 600 }}>{formatMoney(sel.price)}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#4A5468' }}>Deposit</span><span style={{ fontWeight: 600 }}>{sel.deposit ? formatMoney(sel.deposit) : 'None'}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#4A5468' }}>Total charged</span><span style={{ fontWeight: 700 }}>{formatMoney(sel.paid)}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#4A5468' }}>Refunded</span><span style={{ fontWeight: 600, color: '#7A2752' }}>{sel.refunded ? `−${formatMoney(sel.refunded)}` : '—'}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#4A5468' }}>Method</span><span style={{ fontWeight: 600 }}>{sel.paymentMethodLabel}</span></div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>Timeline</div>
+                    {(sel.timeline || []).length === 0 ? (
+                      <span style={{ fontSize: 14, color: '#636C7E' }}>No timeline events yet.</span>
+                    ) : (
+                      sel.timeline.map((t, i) => (
+                        <div key={`${t.when}-${i}`} style={{ display: 'flex', gap: 10 }}>
+                          <span style={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            marginTop: 4,
+                            flexShrink: 0,
+                            background: i === sel.timeline.length - 1 ? '#5F86B9' : '#C9D1DE',
+                          }} />
+                          <span>
+                            <span style={{ display: 'block', fontSize: 14, fontWeight: 500 }}>{t.what}</span>
+                            <span style={{ display: 'block', fontSize: 12, color: '#4A5468' }}>{formatTimelineWhen(t.when)}</span>
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {canCancel ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirm({ code: sel.code, client: sel.client.name, provider: sel.provider.name })}
+                      style={{ width: '100%', height: 48, borderRadius: 14, border: '1.5px solid #A8457A', background: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, color: '#8E2F5F', cursor: 'pointer' }}
+                    >
+                      Cancel booking
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </aside>
+          ) : null}
         </div>
+      </main>
 
-        <div style={{ background: "#F4F6FB", borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px" }}>
-          <div style={{ fontSize: "15px", fontWeight: "700" }}>Payment</div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#4A5468" }}>Service price</span><span style={{ fontWeight: "600" }}>{v.sel.priceLabel}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#4A5468" }}>Deposit</span><span style={{ fontWeight: "600" }}>{v.sel.depositLabel}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#4A5468" }}>Total charged</span><span style={{ fontWeight: "700" }}>{v.sel.paidLabel}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#4A5468" }}>Refunded</span><span style={{ fontWeight: "600", color: "#7A2752" }}>{v.sel.refundLabel}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#4A5468" }}>Method</span><span style={{ fontWeight: "600" }}>{v.sel.method}</span></div>
-          <div style={{ paddingTop: "8px", borderTop: "1px solid #E3E8F0", fontSize: "13px", lineHeight: "1.45", color: "#4A5468" }}>Refund policy: <span style={{ fontWeight: "600", color: "#141B2D" }}>{v.policyNote}</span></div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <div style={{ fontSize: "15px", fontWeight: "700" }}>Timeline</div>
-          {(v.sel.timeline || []).map((t, t__i) => (<React.Fragment key={t__i}>
-            <div style={{ display: "flex", gap: "10px" }}><span style={css(t.dot)}></span><span><span style={{ display: "block", fontSize: "14px", fontWeight: "500" }}>{t.what}</span><span style={{ display: "block", fontSize: "12px", color: "#4A5468" }}>{t.when}</span></span></div>
-          </React.Fragment>))}
-        </div>
-
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <h3 style={{ margin: "0", fontSize: "16px", fontWeight: "700" }}>History</h3>
-          {(v.sel.history2 || []).map((h, h__i) => (<React.Fragment key={h__i}>
-            <div style={{ display: "flex", gap: "10px", fontSize: "14px", lineHeight: "1.4" }}><span style={{ width: "8px", height: "8px", marginTop: "6px", borderRadius: "50%", background: "#8A94A6", flexShrink: "0" }}></span><span><span style={{ display: "block" }}><span style={{ fontWeight: "600" }}>{h.who}</span> {h.what}</span><span style={{ display: "block", fontSize: "13px", color: "#636C7E" }}>{h.when}</span></span></div>
-          </React.Fragment>))}
-          {v.sel.noHist ? (<><span style={{ fontSize: "14px", color: "#636C7E" }}>No admin actions yet.</span></>) : null}
-        </div>
-        <label style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-          <span style={{ fontSize: "14px", fontWeight: "600" }}>Admin note</span>
-          <textarea rows="2" placeholder="Add a private note about this booking..." style={{ border: "1px solid #8A94A6", borderRadius: "12px", padding: "10px 12px", font: "inherit", fontSize: "14px", resize: "vertical", outline: "none", color: "#141B2D", background: "#FFFFFF" }}></textarea>
-        </label>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          {v.canResolve ? (<><button onClick={v.resolve} style={{ width: "100%", height: "48px", borderRadius: "14px", border: "none", background: "#3D6698", font: "inherit", fontSize: "15px", fontWeight: "600", color: "#FFFFFF", cursor: "pointer" }}>Mark issue resolved</button></>) : null}
-          <div style={{ display: "flex", gap: "8px" }}>
-            {v.canRefund ? (<><button onClick={v.refund} style={{ flex: "1 1 0", height: "48px", borderRadius: "14px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>{v.refundBtn}</button></>) : null}
-            {v.refundBlocked ? (<><button onClick={v.askProvider} style={{ flex: "1 1 0", height: "48px", borderRadius: "14px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Ask provider to allow refund</button></>) : null}
-            {v.refundAsked ? (<><span style={{ flex: "1 1 0", display: "flex", alignItems: "center", justifyContent: "center", height: "48px", borderRadius: "14px", background: "#F4F6FB", fontSize: "13px", fontWeight: "600", color: "#4A5468" }}>Waiting for provider</span></>) : null}
-            {v.canCancel ? (<><button onClick={v.cancel} style={{ flex: "1 1 0", height: "48px", borderRadius: "14px", border: "1.5px solid #A8457A", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#8E2F5F", cursor: "pointer" }}>Cancel booking</button></>) : null}
-          </div>
-        </div>
-
-        </aside>
-      </>) : null}
+      {confirm ? (
+        <>
+          <div onClick={() => !busy && setConfirm(null)} style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(20, 27, 45, 0.5)' }} />
+          <section role="alertdialog" aria-modal="true" style={{ position: 'absolute', zIndex: 21, left: '50%', top: 300, transform: 'translateX(-50%)', width: 440, maxWidth: 'calc(100% - 32px)', boxSizing: 'border-box', background: '#FFFFFF', borderRadius: 24, padding: '24px 22px 18px', display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 20px 48px rgba(20, 27, 45, 0.25)' }}>
+            <h2 style={{ margin: 0, fontFamily: "'Playfair Display', serif", fontWeight: 800, fontSize: 22 }}>Cancel {confirm.code}?</h2>
+            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#4A5468' }}>
+              {confirm.client} and {confirm.provider} will see this booking as cancelled. This can’t be undone from admin.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <button type="button" disabled={busy} onClick={() => setConfirm(null)} style={{ height: 48, borderRadius: 12, border: '1px solid #3D6698', background: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#2F5A8A', cursor: 'pointer' }}>Keep booking</button>
+              <button type="button" disabled={busy} onClick={runCancel} style={{ height: 48, borderRadius: 12, border: 'none', background: '#A8457A', font: 'inherit', fontSize: 15, fontWeight: 600, color: '#FFFFFF', cursor: 'pointer' }}>
+                {busy ? 'Cancelling…' : 'Cancel booking'}
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
     </div>
-  </main>
-
-  {v.cfOpen ? (<>
-    <div onClick={v.closeConfirm} style={{ position: "absolute", inset: "0", zIndex: "20", background: "rgba(20, 27, 45, 0.5)" }}></div>
-    <section role="alertdialog" aria-modal="true" aria-labelledby="cf2-title" aria-describedby="cf2-text" style={{ position: "absolute", zIndex: "21", left: "50%", top: "300px", transform: "translateX(-50%)", width: "440px", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", background: "#FFFFFF", borderRadius: "24px", padding: "24px 22px 18px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: "0 20px 48px rgba(20, 27, 45, 0.25)" }}>
-      <h2 id="cf2-title" style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "22px", lineHeight: "1.25" }}>{v.cf.title}</h2>
-      <p id="cf2-text" style={{ margin: "0", fontSize: "15px", lineHeight: "1.5", color: "#4A5468" }}>{v.cf.text}</p>
-      <label style={{ display: "flex", flexDirection: "column", gap: "6px" }}><span style={{ fontSize: "13px", fontWeight: "600", color: "#3A4356" }}>Note for the log (optional)</span><input type="text" placeholder="Why you\u2019re doing this" style={{ height: "44px", border: "1px solid #8A94A6", borderRadius: "12px", padding: "0 12px", font: "inherit", fontSize: "15px", color: "#141B2D" }} /></label>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px", marginTop: "2px" }}>
-        <button onClick={v.closeConfirm} style={{ height: "48px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "15px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Cancel</button>
-        <button onClick={v.doConfirm} style={css(v.cfBtnStyle)}>{v.cf.btn}</button>
-      </div>
-    </section>
-  </>) : null}
-</div>
   );
 }
