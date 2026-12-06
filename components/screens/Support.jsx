@@ -1,183 +1,1071 @@
 'use client';
-/* Generated from the Booqly Admin Panel design (Support.dc.html). Edit freely. */
-import React from 'react';
-import Link from 'next/link';
-import { DCLogic, useLogic, css } from '../../lib/dc';
+/* Support admin — live /admin/support data. */
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import AdminSidebar from './AdminSidebar';
+import { getAdminSession } from '../../lib/auth';
+import {
+  SUPPORT_CATEGORIES,
+  SUPPORT_STATUS_FILTERS,
+  buildTicketHistory,
+  categoryChipStyle,
+  fetchSupportAssignees,
+  fetchSupportStats,
+  fetchSupportTicket,
+  fetchSupportTickets,
+  formatDurationHours,
+  formatNumber,
+  formatRelativeAge,
+  formatWhen,
+  isOverdueOpen,
+  replySupportTicket,
+  statusChipStyle,
+  updateSupportTicket,
+  userDisplayName,
+} from '../../lib/support';
 
-class Logic extends DCLogic {
-  constructor(props) {
-    super(props);
-    this.state = { filter: 'Open', cat: 'all', mine: false, sel: 't1', status: {}, assign: {}, outcome: {}, resolving: false, toast: '', confirm: null, log: {}, undoSnap: null };
-  }
-  renderVals() {
-    const PILL = (on) => 'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' + (on ? 'border: none; background: #141B2D; color: #FFFFFF; font-weight: 600' : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #141B2D; font-weight: 500');
-    const chip = (bg, fg) => 'display: inline-block; flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: ' + bg + '; color: ' + fg;
-
-    const ME = 'You (Owner)';
-    const flash = (msg, snap) => {
-      const id = Date.now() + Math.random();
-      this.setState({ toast: msg, toastId: id, undoSnap: snap || null });
-      setTimeout(() => { if (this.state.toastId === id) this.setState({ toast: '', undoSnap: null }); }, 6000);
-    };
-    const ask = (cf) => this.setState({ confirm: cf });
-    const addLog = (id, what) => ({ ...(this.state.log || {}), [id]: [{ who: ME, what, when: 'Just now' }, ...((this.state.log || {})[id] || [])] });
-    const helperVals = {
-      cfOpen: !!this.state.confirm, cf: this.state.confirm || {},
-      cfBtnStyle: 'height: 48px; border-radius: 12px; border: none; font: inherit; font-size: 15px; font-weight: 600; color: #FFFFFF; cursor: pointer; background: ' + ((this.state.confirm || {}).danger ? '#A8457A' : '#3D6698'),
-      closeConfirm: () => this.setState({ confirm: null }),
-      doConfirm: () => { const c = this.state.confirm; this.setState({ confirm: null }); if (c && c.run) c.run(); },
-      hasToast: !!this.state.toast, toast: this.state.toast || '', canUndo: !!this.state.undoSnap,
-      undo: () => this.setState({ ...(this.state.undoSnap || {}), undoSnap: null, toast: 'Undone. Nothing was changed.', toastId: 0 }),
-      closeToast: () => this.setState({ toast: '', undoSnap: null })
-    };
-    const s = this.state;
-    const base = [
-      { id: 't1', subject: 'Charged twice for one booking', user: 'Brianna Thomas', type: 'Client', plan: 'Full access', age: '2h', status: 'Open', cat: 'Billing', who: 'Sara', booking: 'BQ-10482', thread: [
-        { who: 'Brianna Thomas', when: '2h ago', text: 'I was charged $45 twice for my silk press on Nov 14. Can you refund one?', mine: false }] },
-      { id: 't2', subject: 'Can’t upgrade my plan', user: 'Kayla Moore', type: 'Solo pro', plan: 'Basic · trial', age: '5h', status: 'Open', cat: 'App error', who: 'Me', booking: '', thread: [
-        { who: 'Kayla Moore', when: '5h ago', text: 'I tap Upgrade to Pro but nothing happens.', mine: false }] },
-      { id: 't3', subject: 'License upload keeps failing', user: 'Simone Grant', type: 'Solo pro', plan: 'Premium', age: '7h', status: 'Open', cat: 'Verification', who: 'Lina', booking: '', thread: [
-        { who: 'Simone Grant', when: '7h ago', text: 'My license PDF won’t upload. It says the file is invalid.', mine: false }] },
-      { id: 't6', subject: 'Provider keeps messaging me', user: 'Nia Okafor', type: 'Client', plan: 'Full access', age: '9h', status: 'Open', cat: 'Safety', who: 'Senior support', booking: 'BQ-10455', thread: [
-        { who: 'Nia Okafor', when: '9h ago', text: 'After I cancelled he sent me 14 messages and some were threatening. Please help.', mine: false }] },
-      { id: 't4', subject: 'Payout still pending', user: 'Glow Suites ATL', type: 'Suite owner', plan: 'Pro Suite', age: '1d', status: 'Replied', cat: 'Billing', who: 'Sara', booking: '', thread: [
-        { who: 'Glow Suites ATL', when: '1d ago', text: 'Our weekly payout has been pending for 3 days.', mine: false },
-        { who: 'Sara · Support', when: '20h ago', text: 'Your Stripe account needs a quick update. We’ve emailed you the link.', mine: true }] },
-      { id: 't5', subject: 'How do referral bookings work?', user: 'Quincy Batson', type: 'Client', plan: 'Referral plan', age: '2d', status: 'Resolved', cat: 'Account', who: 'Omar', outcome: 'Explained', booking: '', thread: [
-        { who: 'Quincy Batson', when: '2d ago', text: 'Can I book other stylists for free?', mine: false },
-        { who: 'Omar · Support', when: '2d ago', text: 'Free bookings are with the provider who referred you. Full access is $4.99/month.', mine: true }] }
-    ];
-    const all = base.map((t) => ({ ...t, status: s.status[t.id] || t.status, who: s.assign[t.id] !== undefined ? s.assign[t.id] : t.who, outcome: s.outcome[t.id] || t.outcome || '' }));
-    const stChip = (st) => st === 'Open' ? chip('#FBE1EC', '#7A2752') : st === 'Replied' ? chip('#E4ECF7', '#1F3F66') : chip('#EEF1F6', '#3A4356');
-    const catColors = { Billing: ['#E4ECF7', '#1F3F66'], 'App error': ['#EEF1F6', '#3A4356'], Verification: ['#E4ECF7', '#1F3F66'], Safety: ['#A8457A', '#FFFFFF'], Account: ['#EEF1F6', '#3A4356'] };
-    const cats = ['all', 'Billing', 'App error', 'Verification', 'Safety', 'Account'];
-    const filters = ['all', 'Open', 'Replied', 'Resolved'].map((id) => ({ label: id === 'all' ? 'All' : id, on: s.filter === id, style: PILL(s.filter === id), pick: () => this.setState({ filter: id }) }));
-    const mineFilter = { label: 'Assigned to me', on: !!s.mine, style: PILL(!!s.mine), pick: () => this.setState({ mine: !s.mine }) };
-    const catFilters = cats.map((c) => ({ label: c === 'all' ? 'All topics' : c, on: s.cat === c, style: PILL(s.cat === c), pick: () => this.setState({ cat: c }) }));
-    const list = all.filter((t) => (s.filter === 'all' || t.status === s.filter) && (s.cat === 'all' || t.cat === s.cat) && (!s.mine || t.who === 'Me'));
-    const decorate = (t) => ({
-      ...t, statusStyle: stChip(t.status), catStyle: chip(catColors[t.cat][0], catColors[t.cat][1]),
-      whoLabel: t.who ? (t.who === 'Me' ? 'Assigned to you' : 'Assigned to ' + t.who) : 'Not assigned', unassigned: !t.who,
-      overdue: t.status === 'Open' && !t.thread.some((m) => m.mine) && (t.age.indexOf('d') > -1 || parseInt(t.age, 10) >= 2), overdueLabel: 'No reply for ' + t.age, overdueStyle: chip('#A8457A', '#FFFFFF'),
-      history2: [...((s.log || {})[t.id] || [])], noHist: !((s.log || {})[t.id] || []).length,
-      hasBooking: !!t.booking, isResolved: t.status === 'Resolved', notResolved: t.status !== 'Resolved',
-      rowStyle: 'width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border: none; border-top: 1px solid #EDF0F5; font: inherit; cursor: pointer; text-align: left; background: ' + (s.sel === t.id ? '#F3F7FC' : '#FFFFFF') + '; box-shadow: ' + (s.sel === t.id ? 'inset 3px 0 0 #5F86B9' : 'none'),
-      pick: () => this.setState({ sel: t.id, resolving: false }),
-      thread: t.thread.map((m) => ({ ...m,
-        wrapStyle: 'display: flex; flex-direction: column; gap: 4px; align-items: ' + (m.mine ? 'flex-end' : 'flex-start'),
-        bubbleStyle: 'max-width: 85%; padding: 11px 13px; border-radius: 14px; font-size: 15px; line-height: 1.45; ' + (m.mine ? 'background: #E4ECF7; color: #1F3F66' : 'background: #F4F6FB; color: #141B2D') }))
-    });
-    const raw = all.find((t) => t.id === s.sel);
-    const people = ['', 'Me', 'Sara', 'Omar', 'Lina', 'Senior support'];
-    const assignees = raw ? people.map((p) => ({ label: p === 'Me' ? 'Me' : (p || 'No one'), on: raw.who === p, style: 'height: 32px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; ' + (raw.who === p ? 'border: none; background: #3D6698; color: #FFFFFF; font-weight: 600' : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #3A4356; font-weight: 500'), pick: () => this.setState({ assign: { ...s.assign, [raw.id]: p }, log: addLog(raw.id, p ? 'assigned it to ' + (p === 'Me' ? 'themselves' : p) : 'unassigned it') }) })) : [];
-    const outcomes = ['Refunded', 'Fixed', 'Explained', 'Sent to safety team', 'No action needed'].map((o) => ({ label: o, pick: () => { const snap = { status: s.status, outcome: s.outcome, log: s.log }; this.setState({ status: { ...s.status, [raw.id]: 'Resolved' }, outcome: { ...s.outcome, [raw.id]: o }, resolving: false, log: addLog(raw.id, 'resolved it · ' + o.toLowerCase()) }); flash('Ticket resolved: ' + o.toLowerCase() + '.', snap); } }));
-    const counts = cats.slice(1).map((c) => ({ label: c, n: all.filter((t) => t.cat === c && t.status !== 'Resolved').length, style: chip(catColors[c][0], catColors[c][1]) }));
-    return {
-      filters, catFilters, counts, tickets: list.map(decorate), empty: list.length === 0,
-      sel: raw ? decorate(raw) : {}, hasSel: !!raw, listView: !raw, detailView: !!raw,
-      back: () => this.setState({ sel: null, resolving: false }),
-      openCount: all.filter((t) => t.status === 'Open').length + 4,
-      assignees, outcomes,
-      resolving: !!s.resolving, notResolving: !s.resolving,
-      startResolve: () => this.setState({ resolving: true }),
-      cancelResolve: () => this.setState({ resolving: false }),
-      markReplied: () => { if (!raw) return; this.setState({ status: { ...s.status, [raw.id]: 'Replied' }, log: addLog(raw.id, 'replied') }); flash('Reply sent to ' + raw.user + '.'); },
-      ...helperVals, mineFilter
-    };
-  }
+function pillStyle(on) {
+  return {
+    height: 40,
+    padding: '0 16px',
+    borderRadius: 999,
+    font: 'inherit',
+    fontSize: 14,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    border: on ? 'none' : '1px solid #D5DCE7',
+    background: on ? '#141B2D' : '#FFFFFF',
+    color: on ? '#FFFFFF' : '#141B2D',
+    fontWeight: on ? 600 : 500,
+  };
 }
 
-export default function Support(props) {
-  const v = useLogic(Logic, props);
+function assigneePillStyle(on) {
+  return {
+    height: 32,
+    padding: '0 12px',
+    borderRadius: 999,
+    font: 'inherit',
+    fontSize: 13,
+    cursor: 'pointer',
+    border: on ? 'none' : '1px solid #D5DCE7',
+    background: on ? '#3D6698' : '#FFFFFF',
+    color: on ? '#FFFFFF' : '#3A4356',
+    fontWeight: on ? 600 : 500,
+  };
+}
+
+export default function Support() {
+  const router = useRouter();
+  const session = getAdminSession();
+  const myId = session?.user?.id || '';
+
+  const [statusFilter, setStatusFilter] = useState('open');
+  const [category, setCategory] = useState('all');
+  const [mineOnly, setMineOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const [confirmResolve, setConfirmResolve] = useState(false);
+
+  const [stats, setStats] = useState(null);
+  const [tickets, setTickets] = useState([]);
+  const [assignees, setAssignees] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 50,
+  });
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, category, mineOnly]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError('');
+      const [statsRes, listRes, assigneesRes] = await Promise.all([
+        fetchSupportStats({ signal: controller.signal }),
+        fetchSupportTickets(
+          {
+            page,
+            limit: 50,
+            status: statusFilter,
+            category,
+            assignedToId: mineOnly ? myId : '',
+          },
+          { signal: controller.signal }
+        ),
+        fetchSupportAssignees({ signal: controller.signal }),
+      ]);
+
+      if (
+        cancelled ||
+        statsRes.aborted ||
+        listRes.aborted ||
+        assigneesRes.aborted
+      ) {
+        return;
+      }
+
+      if (
+        statsRes.unauthorized ||
+        listRes.unauthorized ||
+        assigneesRes.unauthorized
+      ) {
+        router.replace('/login/');
+        return;
+      }
+
+      if (!listRes.ok) {
+        setError(
+          listRes.message ||
+            'Unable to load support right now. Please try again.'
+        );
+        setTickets([]);
+      } else {
+        setTickets(listRes.tickets || []);
+        setPagination(
+          listRes.pagination || {
+            currentPage: 1,
+            totalPages: 1,
+            totalItems: 0,
+            itemsPerPage: 50,
+          }
+        );
+      }
+
+      if (statsRes.ok) setStats(statsRes.data);
+      if (assigneesRes.ok) setAssignees(assigneesRes.assignees || []);
+      setLoading(false);
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    page,
+    statusFilter,
+    category,
+    mineOnly,
+    myId,
+    retryKey,
+    router,
+  ]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setSelected(null);
+      setReplyText('');
+      setConfirmResolve(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function loadDetail() {
+      setDetailLoading(true);
+      const res = await fetchSupportTicket(selectedId, {
+        signal: controller.signal,
+      });
+      if (cancelled || res.aborted) return;
+      if (res.unauthorized) {
+        router.replace('/login/');
+        return;
+      }
+      if (!res.ok) {
+        flash(res.message || 'Unable to load this ticket.');
+        setSelectedId(null);
+        setSelected(null);
+      } else {
+        setSelected(res.data);
+        setReplyText('');
+        setConfirmResolve(false);
+      }
+      setDetailLoading(false);
+    }
+
+    loadDetail();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [selectedId, router, retryKey]);
+
+  function flash(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 5000);
+  }
+
+  async function sendReply() {
+    if (!selected || busy) return;
+    const text = replyText.trim();
+    if (!text) {
+      flash('Write a reply before sending.');
+      return;
+    }
+    setBusy(true);
+    const res = await replySupportTicket(selected.id, text);
+    setBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to send this reply right now.');
+      return;
+    }
+    setSelected(res.data);
+    setReplyText('');
+    flash(`Reply sent to ${userDisplayName(res.data?.user)}.`);
+    setRetryKey((k) => k + 1);
+  }
+
+  async function assignTo(assigneeId) {
+    if (!selected || busy) return;
+    setBusy(true);
+    const res = await updateSupportTicket(selected.id, {
+      assignedToId: assigneeId || null,
+    });
+    setBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to update this ticket right now.');
+      return;
+    }
+    setSelected(res.data);
+    flash(
+      assigneeId
+        ? `Assigned to ${userDisplayName(res.data?.assignedTo)}.`
+        : 'Ticket unassigned.'
+    );
+    setRetryKey((k) => k + 1);
+  }
+
+  async function markResolved() {
+    if (!selected || busy) return;
+    setBusy(true);
+    const res = await updateSupportTicket(selected.id, { status: 'resolved' });
+    setBusy(false);
+    setConfirmResolve(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to update this ticket right now.');
+      return;
+    }
+    setSelected(res.data);
+    flash('Ticket marked resolved.');
+    setRetryKey((k) => k + 1);
+  }
+
+  const openCount = stats?.openTickets?.count ?? 0;
+  const avgFirst = formatDurationHours(stats?.avgResponseTime?.hours);
+  const avgResolve = formatDurationHours(stats?.avgResolveTime?.hours);
+  const resolvedWeek =
+    stats?.resolvedThisWeek?.count ?? stats?.resolved?.count ?? 0;
+  const history = buildTicketHistory(selected);
+  const messages = selected?.messages || [];
+
   return (
-<div style={{ position: "relative", minHeight: "100vh", display: "flex", flexWrap: "wrap", background: "#F4F6FB", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
-  <div className="adm-side" style={{ flex: "0 0 240px", background: "#FFFFFF", borderRight: "1px solid #E3E8F0" }}>
-    <AdminSidebar active="support" />
-  </div>
-  <main style={{ flex: "999 1 560px", minWidth: "0", padding: "32px 36px 48px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "20px", maxWidth: "1280px" }}>
-    <h1 style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "30px" }}>Support</h1>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "16px" }}>
-      <section style={{ background: "#FBE1EC", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#5E2141" }}>Open tickets</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#4A1630" }}>{v.openCount}</div></section>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#4A5468" }}>Avg. first reply</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#141B2D" }}>1h 12m</div></section>
-      <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#4A5468" }}>Avg. time to resolve</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#141B2D" }}>9h 40m</div></section>
-      <section style={{ background: "#E4ECF7", borderRadius: "16px", padding: "16px 18px" }}><div style={{ fontSize: "13px", color: "#2F5A8A" }}>Resolved this week</div><div style={{ fontSize: "28px", fontWeight: "700", marginTop: "4px", color: "#1F3F66" }}>146</div></section>
-    </div>
-
-    {v.hasToast ? (<>
-      <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 10px 10px 14px", borderRadius: "14px", background: "#141B2D", color: "#FFFFFF", fontSize: "14px" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: "0" }}><path d="m5 12 5 5 9-10"></path></svg>
-        <span style={{ flexGrow: "1" }}>{v.toast}</span>
-        {v.canUndo ? (<><button onClick={v.undo} style={{ height: "36px", padding: "0 14px", border: "none", borderRadius: "10px", background: "rgba(255, 255, 255, 0.16)", font: "inherit", fontSize: "14px", fontWeight: "700", color: "#FFFFFF", cursor: "pointer" }}>Undo</button></>) : null}
-        <button onClick={v.closeToast} aria-label="Dismiss message" style={{ width: "36px", height: "36px", border: "none", borderRadius: "10px", background: "transparent", color: "#FFFFFF", font: "inherit", fontSize: "18px", cursor: "pointer" }}>×</button>
+    <div
+      style={{
+        position: 'relative',
+        minHeight: '100vh',
+        display: 'flex',
+        flexWrap: 'wrap',
+        background: '#F4F6FB',
+        fontFamily: "'Outfit', system-ui, sans-serif",
+        color: '#141B2D',
+      }}
+    >
+      <div
+        className="adm-side"
+        style={{
+          flex: '0 0 240px',
+          background: '#FFFFFF',
+          borderRight: '1px solid #E3E8F0',
+        }}
+      >
+        <AdminSidebar active="support" />
       </div>
-    </>) : null}
 
-    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.filters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}<span style={{ width: "1px", background: "#D5DCE7", margin: "0 4px" }}></span><button aria-pressed={v.mineFilter.on} onClick={v.mineFilter.pick} style={css(v.mineFilter.style)}>{v.mineFilter.label}</button></div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.catFilters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
-    </div>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-start" }}>
-      <section style={{ flex: "1 1 380px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", overflow: "hidden" }}>
-        {(v.tickets || []).map((t, t__i) => (<React.Fragment key={t__i}>
-          <button onClick={t.pick} style={css(t.rowStyle)}>
-            <span style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "flex-start" }}><span style={{ fontSize: "15px", fontWeight: "600", color: "#141B2D", textAlign: "left" }}>{t.subject}</span><span style={css(t.statusStyle)}>{t.status}</span></span>
-            <span style={{ fontSize: "13px", color: "#4A5468", textAlign: "left" }}>{t.user} · {t.type} · {t.age} ago</span>
-            <span style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}><span style={css(t.catStyle)}>{t.cat}</span>{t.overdue ? (<><span style={css(t.overdueStyle)}>{t.overdueLabel}</span></>) : null}<span style={{ fontSize: "13px", color: "#636C7E" }}>{t.whoLabel}</span></span>
-          </button>
-</React.Fragment>))}
-        {v.empty ? (<><div style={{ padding: "32px 20px", textAlign: "center", fontSize: "15px", color: "#4A5468" }}>No tickets here.</div></>) : null}
-      </section>
-      {v.hasSel ? (<>
-        <section style={{ flex: "999 1 460px", minWidth: "0", background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
+      <main
+        style={{
+          flex: '999 1 560px',
+          minWidth: 0,
+          padding: '32px 36px 48px',
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          maxWidth: 1280,
+        }}
+      >
+        <h1
+          style={{
+            margin: 0,
+            fontFamily: "'Playfair Display', serif",
+            fontWeight: 800,
+            fontSize: 30,
+          }}
+        >
+          Support
+        </h1>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
-          <div style={{ minWidth: "0" }}><h2 style={{ margin: "0", fontSize: "19px", fontWeight: "700" }}>{v.sel.subject}</h2><p style={{ margin: "4px 0 0", fontSize: "14px", color: "#4A5468" }}>{v.sel.user} · {v.sel.type} · {v.sel.plan}</p></div>
-          <span style={css(v.sel.statusStyle)}>{v.sel.status}</span>
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}><span style={css(v.sel.catStyle)}>{v.sel.cat}</span>{v.sel.hasBooking ? (<><Link href="/bookings" style={{ fontSize: "13px", fontWeight: "600" }}>Booking {v.sel.booking} →</Link></>) : null}</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "13px", fontWeight: "600", color: "#4A5468" }}>Assigned to</span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>{(v.assignees || []).map((a, a__i) => (<React.Fragment key={a__i}><button onClick={a.pick} aria-pressed={a.on} style={css(a.style)}>{a.label}</button></React.Fragment>))}</div>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px", paddingTop: "4px", borderTop: "1px solid #EDF0F5" }}>
-          {(v.sel.thread || []).map((m, m__i) => (<React.Fragment key={m__i}>
-            <div style={css(m.wrapStyle)}><span style={{ fontSize: "12px", color: "#4A5468" }}>{m.who} · {m.when}</span><span style={css(m.bubbleStyle)}>{m.text}</span></div>
-          </React.Fragment>))}
-        </div>
-        {v.sel.isResolved ? (<><div style={{ padding: "12px 14px", borderRadius: "12px", background: "#F4F6FB", fontSize: "14px" }}>Resolved · outcome: <span style={{ fontWeight: "700" }}>{v.sel.outcome}</span></div></>) : null}
-        {v.sel.notResolved ? (<>
-          <label style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <span style={{ fontSize: "14px", fontWeight: "600" }}>Reply</span>
-            <textarea rows="3" placeholder="Write a reply..." style={{ border: "1px solid #8A94A6", borderRadius: "12px", padding: "12px 14px", font: "inherit", fontSize: "15px", resize: "vertical", outline: "none", color: "#141B2D", background: "#FFFFFF" }}></textarea>
-          </label>
-          {v.notResolving ? (<>
-            <div style={{ display: "flex", gap: "10px" }}>
-              <button onClick={v.startResolve} style={{ flex: "1 1 0", height: "48px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", cursor: "pointer" }}>Mark resolved</button>
-              <button onClick={v.markReplied} style={{ flex: "1 1 0", height: "48px", borderRadius: "12px", border: "none", background: "#3D6698", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#FFFFFF", cursor: "pointer" }}>Send reply</button>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gap: 16,
+            opacity: loading ? 0.65 : 1,
+          }}
+        >
+          <section
+            style={{ background: '#FBE1EC', borderRadius: 16, padding: '16px 18px' }}
+          >
+            <div style={{ fontSize: 13, color: '#5E2141' }}>Open tickets</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#4A1630',
+              }}
+            >
+              {formatNumber(openCount)}
             </div>
-          </>) : null}
-          {v.resolving ? (<>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "14px", borderRadius: "14px", border: "1px solid #D5DCE7" }}>
-              <span style={{ fontSize: "14px", fontWeight: "600" }}>How was it resolved?</span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.outcomes || []).map((o, o__i) => (<React.Fragment key={o__i}><button onClick={o.pick} style={{ height: "36px", padding: "0 12px", borderRadius: "999px", border: "1px solid #B6CAE4", background: "#E4ECF7", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#1F3F66", cursor: "pointer" }}>{o.label}</button></React.Fragment>))}</div>
-              <button onClick={v.cancelResolve} style={{ alignSelf: "flex-start", height: "30px", padding: "0", border: "none", background: "transparent", font: "inherit", fontSize: "13px", fontWeight: "600", color: "#4A5468", cursor: "pointer" }}>Cancel</button>
+          </section>
+          <section
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#4A5468' }}>Avg. first reply</div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#141B2D',
+              }}
+            >
+              {avgFirst}
             </div>
-          </>) : null}
-        </>) : null}
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <h3 style={{ margin: "0", fontSize: "16px", fontWeight: "700" }}>History</h3>
-          {(v.sel.history2 || []).map((h, h__i) => (<React.Fragment key={h__i}>
-            <div style={{ display: "flex", gap: "10px", fontSize: "14px", lineHeight: "1.4" }}><span style={{ width: "8px", height: "8px", marginTop: "6px", borderRadius: "50%", background: "#8A94A6", flexShrink: "0" }}></span><span><span style={{ display: "block" }}><span style={{ fontWeight: "600" }}>{h.who}</span> {h.what}</span><span style={{ display: "block", fontSize: "13px", color: "#636C7E" }}>{h.when}</span></span></div>
-          </React.Fragment>))}
-          {v.sel.noHist ? (<><span style={{ fontSize: "14px", color: "#636C7E" }}>No admin actions yet.</span></>) : null}
+          </section>
+          <section
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ fontSize: 13, color: '#4A5468' }}>
+              Avg. time to resolve
+            </div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#141B2D',
+              }}
+            >
+              {avgResolve}
+            </div>
+          </section>
+          <section
+            style={{ background: '#E4ECF7', borderRadius: 16, padding: '16px 18px' }}
+          >
+            <div style={{ fontSize: 13, color: '#2F5A8A' }}>
+              Resolved this week
+            </div>
+            <div
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                marginTop: 4,
+                color: '#1F3F66',
+              }}
+            >
+              {formatNumber(resolvedWeek)}
+            </div>
+          </section>
         </div>
 
-        </section>
-      </>) : null}
+        {error ? (
+          <div
+            role="alert"
+            style={{
+              background: '#FBE1EC',
+              borderRadius: 14,
+              padding: '14px 16px',
+              color: '#5E2141',
+              fontSize: 14,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ flexGrow: 1 }}>{error}</span>
+            <button
+              type="button"
+              onClick={() => setRetryKey((k) => k + 1)}
+              style={{
+                height: 36,
+                padding: '0 14px',
+                borderRadius: 10,
+                border: '1px solid #A8457A',
+                background: '#FFFFFF',
+                color: '#7A2752',
+                font: 'inherit',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+
+        {toast ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 10px 10px 14px',
+              borderRadius: 14,
+              background: '#141B2D',
+              color: '#FFFFFF',
+              fontSize: 14,
+            }}
+          >
+            <span style={{ flexGrow: 1 }}>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast('')}
+              aria-label="Dismiss message"
+              style={{
+                width: 36,
+                height: 36,
+                border: 'none',
+                borderRadius: 10,
+                background: 'transparent',
+                color: '#FFFFFF',
+                font: 'inherit',
+                fontSize: 18,
+                cursor: 'pointer',
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {SUPPORT_STATUS_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={statusFilter === f.id}
+                onClick={() => setStatusFilter(f.id)}
+                style={pillStyle(statusFilter === f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+            <span
+              style={{ width: 1, background: '#D5DCE7', margin: '0 4px' }}
+            />
+            <button
+              type="button"
+              aria-pressed={mineOnly}
+              onClick={() => setMineOnly((v) => !v)}
+              style={pillStyle(mineOnly)}
+            >
+              Assigned to me
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {SUPPORT_CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={category === c.id}
+                onClick={() => setCategory(c.id)}
+                style={pillStyle(category === c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            alignItems: 'flex-start',
+            opacity: loading ? 0.65 : 1,
+          }}
+        >
+          <section
+            style={{
+              flex: '1 1 380px',
+              minWidth: 0,
+              background: '#FFFFFF',
+              border: '1px solid #E3E8F0',
+              borderRadius: 16,
+              overflow: 'hidden',
+            }}
+          >
+            {tickets.length === 0 ? (
+              <div
+                style={{
+                  padding: '32px 20px',
+                  textAlign: 'center',
+                  fontSize: 15,
+                  color: '#4A5468',
+                }}
+              >
+                {loading ? 'Loading…' : 'No tickets here.'}
+              </div>
+            ) : (
+              tickets.map((t) => {
+                const on = selectedId === t.id;
+                const overdue = isOverdueOpen(t);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedId(t.id)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      padding: '14px 18px',
+                      border: 'none',
+                      borderTop: '1px solid #EDF0F5',
+                      font: 'inherit',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      background: on ? '#F3F7FC' : '#FFFFFF',
+                      boxShadow: on ? 'inset 3px 0 0 #5F86B9' : 'none',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 600,
+                          color: '#141B2D',
+                          textAlign: 'left',
+                        }}
+                      >
+                        {t.subject}
+                      </span>
+                      <span style={statusChipStyle(t.status)}>
+                        {t.statusLabel}
+                      </span>
+                    </span>
+                    <span
+                      style={{ fontSize: 13, color: '#4A5468', textAlign: 'left' }}
+                    >
+                      {userDisplayName(t.user)} · {t.user?.roleLabel || 'User'} ·{' '}
+                      {formatRelativeAge(t.createdAt)}
+                    </span>
+                    <span
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span style={categoryChipStyle(t.category)}>
+                        {t.categoryLabel}
+                      </span>
+                      {overdue ? (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            flexShrink: 0,
+                            padding: '3px 10px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            background: '#A8457A',
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          No reply yet
+                        </span>
+                      ) : null}
+                      <span style={{ fontSize: 13, color: '#636C7E' }}>
+                        {t.assignedTo
+                          ? t.assignedTo.id === myId
+                            ? 'Assigned to you'
+                            : `Assigned to ${t.assignedTo.name}`
+                          : 'Not assigned'}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+            {pagination.totalPages > 1 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 16px',
+                  borderTop: '1px solid #EDF0F5',
+                  fontSize: 13,
+                  color: '#3A4356',
+                }}
+              >
+                <span style={{ flexGrow: 1 }}>
+                  Page {pagination.currentPage} of {pagination.totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  style={{
+                    height: 36,
+                    padding: '0 12px',
+                    borderRadius: 10,
+                    border: '1px solid #D5DCE7',
+                    background: '#FFFFFF',
+                    cursor: page <= 1 ? 'not-allowed' : 'pointer',
+                    opacity: page <= 1 ? 0.5 : 1,
+                  }}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                  }
+                  style={{
+                    height: 36,
+                    padding: '0 12px',
+                    borderRadius: 10,
+                    border: '1px solid #3D6698',
+                    background: '#FFFFFF',
+                    color: '#2F5A8A',
+                    cursor:
+                      page >= pagination.totalPages ? 'not-allowed' : 'pointer',
+                    opacity: page >= pagination.totalPages ? 0.5 : 1,
+                  }}
+                >
+                  ›
+                </button>
+              </div>
+            ) : null}
+          </section>
+
+          {selectedId ? (
+            <section
+              style={{
+                flex: '999 1 460px',
+                minWidth: 0,
+                background: '#FFFFFF',
+                border: '1px solid #E3E8F0',
+                borderRadius: 16,
+                padding: 22,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+                opacity: detailLoading ? 0.7 : 1,
+              }}
+            >
+              {!selected ? (
+                <div style={{ fontSize: 14, color: '#4A5468' }}>
+                  {detailLoading ? 'Loading ticket…' : 'Select a ticket.'}
+                </div>
+              ) : (
+                <>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <h2
+                        style={{ margin: 0, fontSize: 19, fontWeight: 700 }}
+                      >
+                        {selected.subject}
+                      </h2>
+                      <p
+                        style={{
+                          margin: '4px 0 0',
+                          fontSize: 14,
+                          color: '#4A5468',
+                        }}
+                      >
+                        {userDisplayName(selected.user)} ·{' '}
+                        {selected.user?.roleLabel || 'User'} ·{' '}
+                        {selected.displayId || selected.ticketNumber}
+                      </p>
+                    </div>
+                    <span style={statusChipStyle(selected.status)}>
+                      {selected.statusLabel}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span style={categoryChipStyle(selected.category)}>
+                      {selected.categoryLabel}
+                    </span>
+                    <span style={{ fontSize: 13, color: '#4A5468' }}>
+                      {selected.priorityLabel} priority
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <span
+                      style={{ fontSize: 13, fontWeight: 600, color: '#4A5468' }}
+                    >
+                      Assigned to
+                    </span>
+                    <div
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={!selected.assignedTo}
+                        disabled={busy}
+                        onClick={() => assignTo(null)}
+                        style={assigneePillStyle(!selected.assignedTo)}
+                      >
+                        No one
+                      </button>
+                      {assignees.map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          aria-pressed={selected.assignedTo?.id === a.id}
+                          disabled={busy}
+                          onClick={() => assignTo(a.id)}
+                          style={assigneePillStyle(
+                            selected.assignedTo?.id === a.id
+                          )}
+                        >
+                          {a.id === myId ? 'Me' : a.name || a.email}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                      paddingTop: 4,
+                      borderTop: '1px solid #EDF0F5',
+                    }}
+                  >
+                    {messages.length === 0 ? (
+                      <div style={{ fontSize: 14, color: '#4A5468' }}>
+                        {selected.description || 'No messages yet.'}
+                      </div>
+                    ) : (
+                      messages.map((m) => {
+                        const mine = m.sender?.role === 'admin';
+                        return (
+                          <div
+                            key={m.id}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                              alignItems: mine ? 'flex-end' : 'flex-start',
+                            }}
+                          >
+                            <span style={{ fontSize: 12, color: '#4A5468' }}>
+                              {userDisplayName(m.sender)}
+                              {m.isInternal ? ' · Internal' : ''} ·{' '}
+                              {formatWhen(m.createdAt)}
+                            </span>
+                            <span
+                              style={{
+                                maxWidth: '85%',
+                                padding: '11px 13px',
+                                borderRadius: 14,
+                                fontSize: 15,
+                                lineHeight: 1.45,
+                                background: mine ? '#E4ECF7' : '#F4F6FB',
+                                color: mine ? '#1F3F66' : '#141B2D',
+                              }}
+                            >
+                              {m.message}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {selected.status === 'resolved' ||
+                  selected.status === 'closed' ? (
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: '#F4F6FB',
+                        fontSize: 14,
+                      }}
+                    >
+                      {selected.statusLabel}
+                      {selected.resolvedAt
+                        ? ` · ${formatWhen(selected.resolvedAt)}`
+                        : ''}
+                    </div>
+                  ) : (
+                    <>
+                      <label
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>
+                          Reply
+                        </span>
+                        <textarea
+                          rows={3}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Write a reply..."
+                          style={{
+                            border: '1px solid #8A94A6',
+                            borderRadius: 12,
+                            padding: '12px 14px',
+                            font: 'inherit',
+                            fontSize: 15,
+                            resize: 'vertical',
+                            outline: 'none',
+                            color: '#141B2D',
+                            background: '#FFFFFF',
+                          }}
+                        />
+                      </label>
+                      {!confirmResolve ? (
+                        <div style={{ display: 'flex', gap: 10 }}>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setConfirmResolve(true)}
+                            style={{
+                              flex: '1 1 0',
+                              height: 48,
+                              borderRadius: 12,
+                              border: '1px solid #3D6698',
+                              background: '#FFFFFF',
+                              font: 'inherit',
+                              fontSize: 14,
+                              fontWeight: 600,
+                              color: '#2F5A8A',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Mark resolved
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={sendReply}
+                            style={{
+                              flex: '1 1 0',
+                              height: 48,
+                              borderRadius: 12,
+                              border: 'none',
+                              background: '#3D6698',
+                              font: 'inherit',
+                              fontSize: 14,
+                              fontWeight: 600,
+                              color: '#FFFFFF',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Send reply
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                            padding: 14,
+                            borderRadius: 14,
+                            border: '1px solid #D5DCE7',
+                          }}
+                        >
+                          <span style={{ fontSize: 14, fontWeight: 600 }}>
+                            Mark this ticket resolved?
+                          </span>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={markResolved}
+                              style={{
+                                height: 40,
+                                padding: '0 14px',
+                                borderRadius: 10,
+                                border: 'none',
+                                background: '#3D6698',
+                                color: '#FFFFFF',
+                                font: 'inherit',
+                                fontSize: 13,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmResolve(false)}
+                              style={{
+                                height: 40,
+                                padding: '0 14px',
+                                border: 'none',
+                                background: 'transparent',
+                                font: 'inherit',
+                                fontSize: 13,
+                                fontWeight: 600,
+                                color: '#4A5468',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                      History
+                    </h3>
+                    {history.length === 0 ? (
+                      <span style={{ fontSize: 14, color: '#636C7E' }}>
+                        No timeline events yet.
+                      </span>
+                    ) : (
+                      history.map((h) => (
+                        <div
+                          key={h.id}
+                          style={{
+                            display: 'flex',
+                            gap: 10,
+                            fontSize: 14,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 8,
+                              height: 8,
+                              marginTop: 6,
+                              borderRadius: '50%',
+                              background: '#8A94A6',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span>
+                            <span style={{ display: 'block' }}>
+                              <span style={{ fontWeight: 600 }}>{h.who}</span>{' '}
+                              {h.what}
+                            </span>
+                            <span
+                              style={{
+                                display: 'block',
+                                fontSize: 13,
+                                color: '#636C7E',
+                              }}
+                            >
+                              {h.when}
+                            </span>
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          ) : null}
+        </div>
+      </main>
     </div>
-  </main>
-</div>
   );
 }
