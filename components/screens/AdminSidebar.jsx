@@ -4,7 +4,13 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { DCLogic, useLogic, css } from '../../lib/dc';
-import { getAdminSession, logoutAdmin } from '../../lib/auth';
+import {
+  getAdminDisplayInitial,
+  getAdminDisplayName,
+  getAdminSession,
+  logoutAdmin,
+} from '../../lib/auth';
+import { currentAdminRoleLabel } from '../../lib/adminLog';
 import { fetchOverview } from '../../lib/overview';
 
 class Logic extends DCLogic {
@@ -64,10 +70,11 @@ export default function AdminSidebar(props) {
 
   useEffect(() => {
     const session = getAdminSession();
-    const name = session?.user?.name || 'Admin';
+    const name = getAdminDisplayName(session);
     setAdmin({
       name,
-      initial: name.trim().charAt(0).toUpperCase() || 'A',
+      email: session?.user?.email || '',
+      initial: getAdminDisplayInitial(name),
     });
   }, []);
 
@@ -271,7 +278,7 @@ export default function AdminSidebar(props) {
               className="adm-hide"
               style={{ display: 'block', fontSize: 12, color: '#4A5468' }}
             >
-              Owner · full access
+              {currentAdminRoleLabel()} · full access
             </span>
           </span>
         </div>

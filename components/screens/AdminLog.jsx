@@ -1,74 +1,226 @@
 'use client';
-/* Generated from the Booqly Admin Panel design (AdminLog.dc.html). Edit freely. */
-import React from 'react';
-import Link from 'next/link';
-import { DCLogic, useLogic, css } from '../../lib/dc';
+/* Admin log — live Admin activity + Roles & access. UI matches design mock. */
+import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { css } from '../../lib/dc';
 import AdminSidebar from './AdminSidebar';
+import {
+  ACTIVITY_KINDS,
+  downloadActivityCsv,
+  fetchAdminActivity,
+  fetchAdminActivityActors,
+  fetchAdminRoles,
+  inviteAdmin,
+  kindChipCss,
+  roleYesNoChip,
+} from '../../lib/adminLog';
 
-class Logic extends DCLogic {
-  constructor(props) {
-    super(props);
-    this.state = { tab: props.tab || 'log', who: 'all', kind: 'all', toast: '', confirm: null, log: {}, undoSnap: null };
-  }
-  renderVals() {
-    const PILL = (on) => 'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' + (on ? 'border: none; background: #141B2D; color: #FFFFFF; font-weight: 600' : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #141B2D; font-weight: 500');
-    const SEG = (on) => 'height: 36px; border: none; border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'background: #3D6698; color: #FFFFFF; font-weight: 600' : 'background: transparent; color: #3A4356; font-weight: 500');
-    const chip = (bg, fg) => 'display: inline-block; flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: ' + bg + '; color: ' + fg;
-
-    const ME = 'You (Owner)';
-    const flash = (msg, snap) => {
-      const id = Date.now() + Math.random();
-      this.setState({ toast: msg, toastId: id, undoSnap: snap || null });
-      setTimeout(() => { if (this.state.toastId === id) this.setState({ toast: '', undoSnap: null }); }, 6000);
-    };
-    const ask = (cf) => this.setState({ confirm: cf });
-    const addLog = (id, what) => ({ ...(this.state.log || {}), [id]: [{ who: ME, what, when: 'Just now' }, ...((this.state.log || {})[id] || [])] });
-    const helperVals = {
-      cfOpen: !!this.state.confirm, cf: this.state.confirm || {},
-      cfBtnStyle: 'height: 48px; border-radius: 12px; border: none; font: inherit; font-size: 15px; font-weight: 600; color: #FFFFFF; cursor: pointer; background: ' + ((this.state.confirm || {}).danger ? '#A8457A' : '#3D6698'),
-      closeConfirm: () => this.setState({ confirm: null }),
-      doConfirm: () => { const c = this.state.confirm; this.setState({ confirm: null }); if (c && c.run) c.run(); },
-      hasToast: !!this.state.toast, toast: this.state.toast || '', canUndo: !!this.state.undoSnap,
-      undo: () => this.setState({ ...(this.state.undoSnap || {}), undoSnap: null, toast: 'Undone. Nothing was changed.', toastId: 0 }),
-      closeToast: () => this.setState({ toast: '', undoSnap: null })
-    };
-
-    const st = this.state;
-    const kinds = { Money: chip('#E4ECF7', '#1F3F66'), Account: chip('#FBE1EC', '#7A2752'), Privacy: chip('#141B2D', '#FFFFFF'), Content: chip('#EEF1F6', '#3A4356'), Verification: chip('#E4ECF7', '#1F3F66') };
-    const rowsRaw = [
-      ['Nov 30, 4:58 PM', 'You (Owner)', 'Money', 'Refunded $45 to Brianna Thomas', 'Booking BQ-10482', 'Duplicate charge confirmed in Stripe'],
-      ['Nov 30, 3:12 PM', 'Lina (Trust & Safety)', 'Verification', 'Approved Aaliyah Brooks’ State ID', 'Verified Member', 'Address out of state is allowed'],
-      ['Nov 30, 2:41 PM', 'Omar (Support)', 'Privacy', 'Opened Jasmine Cole’s chat logs', 'Report c1', 'Payment report from Quincy Batson'],
-      ['Nov 30, 1:05 PM', 'Lina (Trust & Safety)', 'Account', 'Suspended Devon Price', 'Report c5', 'Harassment after a cancellation'],
-      ['Nov 30, 11:20 AM', 'Sara (Finance)', 'Money', 'Sent Stripe reminder to Glow Suites ATL', 'Payout p1', ''],
-      ['Nov 30, 10:02 AM', 'Lina (Trust & Safety)', 'Privacy', 'Viewed Kayla Moore’s passport', 'Verification v5', 'Face match below 85%'],
-      ['Nov 29, 6:30 PM', 'Omar (Support)', 'Content', 'Removed a review on Jasmine Cole', 'Review r3', 'Offensive language'],
-      ['Nov 29, 4:12 PM', 'You (Owner)', 'Account', 'Changed Sara’s role to Finance', 'Admin roles', '']
-    ];
-    const admins = ['all', 'You (Owner)', 'Sara (Finance)', 'Omar (Support)', 'Lina (Trust & Safety)'];
-    const kindList = ['all', 'Money', 'Account', 'Privacy', 'Content', 'Verification'];
-    const rows = rowsRaw.filter((r) => (st.who === 'all' || r[1] === st.who) && (st.kind === 'all' || r[2] === st.kind)).map((r) => ({ when: r[0], who: r[1], kind: r[2], what: r[3], on: r[4], note: r[5] || '—', kindStyle: kinds[r[2]] }));
-    const roles = [
-      ['Owner', 'Everything, including roles and payouts', [1, 1, 1, 1, 1, 1], 1],
-      ['Support', 'Users, bookings and tickets. No money moves', [1, 1, 0, 0, 1, 0], 2],
-      ['Finance', 'Refunds, payments, payouts, subscriptions', [1, 1, 1, 0, 0, 0], 1],
-      ['Trust & Safety', 'Verification, moderation, suspensions', [1, 0, 0, 1, 1, 1], 1]
-    ].map(([name, sub, perms, n]) => ({ name, sub, n: n + (n === 1 ? ' person' : ' people'), cells: perms.map((p) => ({ label: p ? 'Yes' : 'No', style: p ? chip('#E4ECF7', '#1F3F66') : chip('#F4F6FB', '#636C7E') })) }));
-    return {
-      ...helperVals,
-      tabs: [['log', 'Admin activity'], ['roles', 'Roles & access']].map(([id, label]) => ({ label, on: st.tab === id, style: SEG(st.tab === id), pick: () => this.setState({ tab: id }) })),
-      showLog: st.tab === 'log', showRoles: st.tab === 'roles',
-      whoFilters: admins.map((a) => ({ label: a === 'all' ? 'Everyone' : a, on: st.who === a, style: PILL(st.who === a), pick: () => this.setState({ who: a }) })),
-      kindFilters: kindList.map((k) => ({ label: k === 'all' ? 'All actions' : k, on: st.kind === k, style: PILL(st.kind === k), pick: () => this.setState({ kind: k }) })),
-      rows, empty: rows.length === 0, roles,
-      exportCsv: () => flash('Exported ' + rows.length + ' log entries as CSV.'),
-      inviteAdmin: () => flash('Invite sent. They’ll get the Support role until you change it.')
-    };
-  }
+function pillStyle(on) {
+  return (
+    'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' +
+    (on
+      ? 'border: none; background: #141B2D; color: #FFFFFF; font-weight: 600'
+      : 'border: 1px solid #D5DCE7; background: #FFFFFF; color: #141B2D; font-weight: 500')
+  );
 }
 
-export default function AdminLog(props) {
-  const v = useLogic(Logic, props);
+function segStyle(on) {
+  return (
+    'height: 36px; border: none; border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer; ' +
+    (on
+      ? 'background: #3D6698; color: #FFFFFF; font-weight: 600'
+      : 'background: transparent; color: #3A4356; font-weight: 500')
+  );
+}
+
+export default function AdminLog() {
+  const router = useRouter();
+  const [tab, setTab] = useState('log');
+  const [who, setWho] = useState('all');
+  const [kind, setKind] = useState('all');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+  const [rows, setRows] = useState([]);
+  const [actors, setActors] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [rolesNote, setRolesNote] = useState(
+    'Opening IDs and chat logs always asks for a reason and lands in the activity log.'
+  );
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 25,
+  });
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
+
+  useEffect(() => {
+    setPage(1);
+  }, [who, kind, limit]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError('');
+
+      if (tab === 'roles') {
+        const rolesRes = await fetchAdminRoles({ signal: controller.signal });
+        if (cancelled || rolesRes.aborted) return;
+        if (rolesRes.unauthorized) {
+          router.replace('/login/');
+          return;
+        }
+        if (!rolesRes.ok) {
+          setError(rolesRes.message || 'Unable to load admin roles.');
+          setRoles([]);
+        } else {
+          setRoles(rolesRes.roles || []);
+          if (rolesRes.note) setRolesNote(rolesRes.note);
+        }
+        setLoading(false);
+        return;
+      }
+
+      const [listRes, actorsRes] = await Promise.all([
+        fetchAdminActivity(
+          { page, limit, actorId: who, type: kind },
+          { signal: controller.signal }
+        ),
+        fetchAdminActivityActors({ signal: controller.signal }),
+      ]);
+
+      if (cancelled || listRes.aborted || actorsRes.aborted) return;
+      if (listRes.unauthorized || actorsRes.unauthorized) {
+        router.replace('/login/');
+        return;
+      }
+      if (!listRes.ok) {
+        setError(listRes.message || 'Unable to load admin activity.');
+        setRows([]);
+      } else {
+        setRows(listRes.items || []);
+        setPagination(
+          listRes.pagination || {
+            currentPage: 1,
+            totalPages: 1,
+            totalItems: 0,
+            itemsPerPage: limit,
+          }
+        );
+      }
+      if (actorsRes.ok) setActors(actorsRes.actors || []);
+      setLoading(false);
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [tab, who, kind, page, limit, retryKey, router]);
+
+  const whoFilters = useMemo(() => {
+    const list = [{ id: 'all', label: 'Everyone' }, ...actors.map((a) => ({ id: a.id, label: a.label }))];
+    return list.map((a) => ({
+      label: a.label,
+      on: who === a.id,
+      style: pillStyle(who === a.id),
+      pick: () => setWho(a.id),
+    }));
+  }, [actors, who]);
+
+  const kindFilters = useMemo(
+    () =>
+      ACTIVITY_KINDS.map((k) => ({
+        label: k === 'all' ? 'All actions' : k,
+        on: kind === k,
+        style: pillStyle(kind === k),
+        pick: () => setKind(k),
+      })),
+    [kind]
+  );
+
+  const tableRows = useMemo(
+    () =>
+      rows.map((r) => ({
+        ...r,
+        kindStyle: kindChipCss(r.kind),
+        note: r.note || '—',
+      })),
+    [rows]
+  );
+
+  const roleRows = useMemo(
+    () =>
+      (roles || []).map((r) => ({
+        name: r.name,
+        sub: r.sub,
+        n: r.n,
+        cells: (r.perms || []).map((p) => ({
+          label: p ? 'Yes' : 'No',
+          style: roleYesNoChip(!!p),
+        })),
+      })),
+    [roles]
+  );
+
+  const totalItems = Number(pagination.totalItems) || 0;
+  const currentPage = Math.max(1, Number(pagination.currentPage) || 1);
+  const itemsPerPage = Math.max(1, Number(pagination.itemsPerPage) || limit);
+  const totalPages = Math.max(
+    1,
+    Number(pagination.totalPages) || Math.ceil(totalItems / itemsPerPage) || 1
+  );
+  const start = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+  const end = Math.min(currentPage * itemsPerPage, totalItems);
+
+  function flash(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 6000);
+  }
+
+  function exportCsv() {
+    downloadActivityCsv(`booqly-admin-activity-page-${page}.csv`, tableRows);
+    flash(`Exported ${tableRows.length} log entries as CSV.`);
+  }
+
+  async function submitInvite() {
+    const email = inviteEmail.trim();
+    if (!email) {
+      flash('Enter an email to invite.');
+      return;
+    }
+    setInviteBusy(true);
+    const res = await inviteAdmin({ email, adminRole: 'support' });
+    setInviteBusy(false);
+    if (res.unauthorized) {
+      router.replace('/login/');
+      return;
+    }
+    if (!res.ok) {
+      flash(res.message || 'Unable to invite this admin.');
+      return;
+    }
+    setInviteOpen(false);
+    setInviteEmail('');
+    flash(res.message);
+    setRetryKey((k) => k + 1);
+  }
+
+  const tabs = [
+    { label: 'Admin activity', on: tab === 'log', style: segStyle(tab === 'log'), pick: () => setTab('log') },
+    { label: 'Roles & access', on: tab === 'roles', style: segStyle(tab === 'roles'), pick: () => setTab('roles') },
+  ];
+
   return (
 <div style={{ position: "relative", minHeight: "100vh", display: "flex", flexWrap: "wrap", background: "#F4F6FB", fontFamily: "'Outfit', system-ui, sans-serif", color: "#141B2D" }}>
   <div className="adm-side" style={{ flex: "0 0 240px", background: "#FFFFFF", borderRight: "1px solid #E3E8F0" }}>
@@ -77,60 +229,104 @@ export default function AdminLog(props) {
   <main style={{ flex: "999 1 560px", minWidth: "0", padding: "32px 36px 48px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "20px", maxWidth: "1280px" }}>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
       <div style={{ flexGrow: "1" }}><h1 style={{ margin: "0", fontFamily: "'Playfair Display', serif", fontWeight: "800", fontSize: "30px" }}>Admin log</h1><p style={{ margin: "4px 0 0", fontSize: "15px", color: "#4A5468" }}>Every action an admin takes, and who can do what</p></div>
-      <button onClick={v.exportCsv} style={{ height: "44px", padding: "0 16px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export CSV</button>
+      <button onClick={exportCsv} style={{ height: "44px", padding: "0 16px", borderRadius: "12px", border: "1px solid #3D6698", background: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#2F5A8A", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export CSV</button>
     </div>
 
-    {v.hasToast ? (<>
+    {toast ? (<>
       <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 10px 10px 14px", borderRadius: "14px", background: "#141B2D", color: "#FFFFFF", fontSize: "14px" }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: "0" }}><path d="m5 12 5 5 9-10"></path></svg>
-        <span style={{ flexGrow: "1" }}>{v.toast}</span>
-        {v.canUndo ? (<><button onClick={v.undo} style={{ height: "36px", padding: "0 14px", border: "none", borderRadius: "10px", background: "rgba(255, 255, 255, 0.16)", font: "inherit", fontSize: "14px", fontWeight: "700", color: "#FFFFFF", cursor: "pointer" }}>Undo</button></>) : null}
-        <button onClick={v.closeToast} aria-label="Dismiss message" style={{ width: "36px", height: "36px", border: "none", borderRadius: "10px", background: "transparent", color: "#FFFFFF", font: "inherit", fontSize: "18px", cursor: "pointer" }}>×</button>
+        <span style={{ flexGrow: "1" }}>{toast}</span>
+        <button onClick={() => setToast('')} aria-label="Dismiss message" style={{ width: "36px", height: "36px", border: "none", borderRadius: "10px", background: "transparent", color: "#FFFFFF", font: "inherit", fontSize: "18px", cursor: "pointer" }}>×</button>
       </div>
     </>) : null}
 
+    {error ? (
+      <div style={{ padding: '14px 16px', borderRadius: 14, background: '#FBE1EC', color: '#7A2752', fontSize: 14, display: 'flex', gap: 12, alignItems: 'center' }}>
+        <span style={{ flexGrow: 1 }}>{error}</span>
+        <button type="button" onClick={() => setRetryKey((k) => k + 1)} style={{ height: 36, padding: '0 12px', border: 'none', borderRadius: 10, background: '#A8457A', color: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+      </div>
+    ) : null}
+
     <section style={{ background: "#FFFFFF", border: "1px solid #E3E8F0", borderRadius: "16px", overflow: "hidden" }}>
       <div style={{ padding: "14px 18px", display: "flex", flexDirection: "column", gap: "12px", borderBottom: "1px solid #EDF0F5" }}>
-        <div role="group" aria-label="View" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4px", padding: "4px", background: "#F4F6FB", borderRadius: "14px", width: "380px", maxWidth: "100%" }}>{(v.tabs || []).map((t, t__i) => (<React.Fragment key={t__i}><button aria-pressed={t.on} onClick={t.pick} style={css(t.style)}>{t.label}</button></React.Fragment>))}</div>
-        {v.showLog ? (<>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.whoFilters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{(v.kindFilters || []).map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
+        <div role="group" aria-label="View" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4px", padding: "4px", background: "#F4F6FB", borderRadius: "14px", width: "380px", maxWidth: "100%" }}>{tabs.map((t, t__i) => (<React.Fragment key={t__i}><button aria-pressed={t.on} onClick={t.pick} style={css(t.style)}>{t.label}</button></React.Fragment>))}</div>
+        {tab === 'log' ? (<>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{whoFilters.map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{kindFilters.map((f, f__i) => (<React.Fragment key={f__i}><button aria-pressed={f.on} onClick={f.pick} style={css(f.style)}>{f.label}</button></React.Fragment>))}</div>
         </>) : null}
       </div>
-      {v.showLog ? (<>
+      {tab === 'log' ? (<>
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: "860px", borderCollapse: "collapse", fontSize: "14px" }}>
           <thead><tr style={{ textAlign: "left", color: "#3A4356", fontSize: "12px" }}><th style={{ padding: "12px 18px", fontWeight: "700" }}>WHEN</th><th style={{ padding: "12px", fontWeight: "700" }}>ADMIN</th><th style={{ padding: "12px", fontWeight: "700" }}>TYPE</th><th style={{ padding: "12px", fontWeight: "700" }}>WHAT THEY DID</th><th style={{ padding: "12px", fontWeight: "700" }}>ON</th><th style={{ padding: "12px 18px 12px 12px", fontWeight: "700" }}>NOTE</th></tr></thead>
-          <tbody>{(v.rows || []).map((r, r__i) => (<React.Fragment key={r__i}><tr>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#4A5468' }}>Loading activity…</td></tr>
+            ) : (
+              tableRows.map((r, r__i) => (<React.Fragment key={r.id || r__i}><tr>
             <td style={{ padding: "12px 18px", borderTop: "1px solid #EDF0F5", whiteSpace: "nowrap", color: "#3A4356" }}>{r.when}</td>
             <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5", fontWeight: "600" }}>{r.who}</td>
             <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5" }}><span style={css(r.kindStyle)}>{r.kind}</span></td>
             <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5" }}>{r.what}</td>
             <td style={{ padding: "12px", borderTop: "1px solid #EDF0F5", color: "#3A4356" }}>{r.on}</td>
             <td style={{ padding: "12px 18px 12px 12px", borderTop: "1px solid #EDF0F5", color: "#3A4356" }}>{r.note}</td>
-          </tr></React.Fragment>))}</tbody>
+          </tr></React.Fragment>))
+            )}
+          </tbody>
         </table></div>
-        {v.empty ? (<><div style={{ padding: "28px", textAlign: "center", color: "#4A5468" }}>No actions match these filters.</div></>) : null}
+        {!loading && tableRows.length === 0 ? (<><div style={{ padding: "28px", textAlign: "center", color: "#4A5468" }}>No actions match these filters.</div></>) : null}
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", padding: "12px 20px", borderTop: "1px solid #EDF0F5", fontSize: "14px", color: "#3A4356" }}>
-          <span style={{ flexGrow: "1" }}>Showing <strong>1–8 of 2,316</strong></span>
-          <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>Rows per page <select aria-label="Rows per page" style={{ height: "36px", border: "1px solid #8A94A6", borderRadius: "10px", padding: "0 8px", font: "inherit", fontSize: "14px", background: "#FFFFFF" }}><option>25</option><option>50</option><option>100</option></select></label>
-          <button disabled aria-label="Previous page" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #D5DCE7", background: "#F4F6FB", color: "#8A94A6", font: "inherit", fontSize: "16px", cursor: "not-allowed" }}>‹</button>
-          <button aria-label="Next page" style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", color: "#2F5A8A", font: "inherit", fontSize: "16px", cursor: "pointer" }}>›</button>
+          <span style={{ flexGrow: "1" }}>Showing <strong>{start}–{end} of {totalItems.toLocaleString('en-US')}</strong></span>
+          <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>Rows per page <select aria-label="Rows per page" value={limit} onChange={(e) => setLimit(Number(e.target.value) || 25)} style={{ height: "36px", border: "1px solid #8A94A6", borderRadius: "10px", padding: "0 8px", font: "inherit", fontSize: "14px", background: "#FFFFFF" }}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+          <button disabled={currentPage <= 1} aria-label="Previous page" onClick={() => setPage((p) => Math.max(1, p - 1))} style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #D5DCE7", background: currentPage <= 1 ? "#F4F6FB" : "#FFFFFF", color: currentPage <= 1 ? "#8A94A6" : "#2F5A8A", font: "inherit", fontSize: "16px", cursor: currentPage <= 1 ? "not-allowed" : "pointer" }}>‹</button>
+          <button disabled={currentPage >= totalPages} aria-label="Next page" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid #3D6698", background: "#FFFFFF", color: "#2F5A8A", font: "inherit", fontSize: "16px", cursor: currentPage >= totalPages ? "not-allowed" : "pointer", opacity: currentPage >= totalPages ? 0.5 : 1 }}>›</button>
         </div>
       </>) : null}
 
-      {v.showRoles ? (<>
+      {tab === 'roles' ? (<>
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: "820px", borderCollapse: "collapse", fontSize: "14px" }}>
           <thead><tr style={{ textAlign: "left", color: "#3A4356", fontSize: "12px" }}><th style={{ padding: "12px 18px", fontWeight: "700" }}>ROLE</th><th style={{ padding: "12px", fontWeight: "700" }}>VIEW USERS</th><th style={{ padding: "12px", fontWeight: "700" }}>BOOKINGS</th><th style={{ padding: "12px", fontWeight: "700" }}>MONEY</th><th style={{ padding: "12px", fontWeight: "700" }}>VERIFICATION</th><th style={{ padding: "12px", fontWeight: "700" }}>MODERATION</th><th style={{ padding: "12px", fontWeight: "700" }}>SUSPEND</th></tr></thead>
-          <tbody>{(v.roles || []).map((r, r__i) => (<React.Fragment key={r__i}><tr>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} style={{ padding: '28px', textAlign: 'center', color: '#4A5468' }}>Loading roles…</td></tr>
+            ) : (
+              roleRows.map((r, r__i) => (<React.Fragment key={r__i}><tr>
             <td style={{ padding: "12px 18px", borderTop: "1px solid #EDF0F5" }}><span style={{ display: "block", fontWeight: "600" }}>{r.name}</span><span style={{ display: "block", fontSize: "13px", color: "#636C7E" }}>{r.sub} · {r.n}</span></td>
             {(r.cells || []).map((c, c__i) => (<React.Fragment key={c__i}><td style={{ padding: "12px", borderTop: "1px solid #EDF0F5" }}><span style={css(c.style)}>{c.label}</span></td></React.Fragment>))}
-          </tr></React.Fragment>))}</tbody>
+          </tr></React.Fragment>))
+            )}
+          </tbody>
         </table></div>
-        <div style={{ padding: "14px 18px", borderTop: "1px solid #EDF0F5", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}><span style={{ fontSize: "14px", color: "#3A4356" }}>Opening IDs and chat logs always asks for a reason and lands in the activity log.</span><button onClick={v.inviteAdmin} style={{ height: "44px", padding: "0 16px", borderRadius: "12px", border: "none", background: "#3D6698", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#FFFFFF", cursor: "pointer" }}>Invite admin</button></div>
+        <div style={{ padding: "14px 18px", borderTop: "1px solid #EDF0F5", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          <span style={{ fontSize: "14px", color: "#3A4356" }}>{rolesNote}</span>
+          <button onClick={() => setInviteOpen(true)} style={{ height: "44px", padding: "0 16px", borderRadius: "12px", border: "none", background: "#3D6698", font: "inherit", fontSize: "14px", fontWeight: "600", color: "#FFFFFF", cursor: "pointer" }}>Invite admin</button>
+        </div>
       </>) : null}
 
     </section>
   </main>
+
+  {inviteOpen ? (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,27,45,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }}>
+      <div style={{ width: '100%', maxWidth: 420, background: '#fff', borderRadius: 16, padding: 20, display: 'grid', gap: 12 }}>
+        <div style={{ fontFamily: "'Playfair Display', serif", fontWeight: 800, fontSize: 22 }}>Invite admin</div>
+        <p style={{ margin: 0, fontSize: 14, color: '#4A5468' }}>They’ll get the Support role until you change it.</p>
+        <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600 }}>
+          EMAIL
+          <input
+            type="email"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            placeholder="name@booqlyapp.com"
+            style={{ height: 44, border: '1px solid #D5DCE7', borderRadius: 12, padding: '0 12px', font: 'inherit', fontSize: 15 }}
+          />
+        </label>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" onClick={() => { setInviteOpen(false); setInviteEmail(''); }} style={{ height: 44, padding: '0 14px', borderRadius: 12, border: '1px solid #D5DCE7', background: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+          <button type="button" disabled={inviteBusy} onClick={submitInvite} style={{ height: 44, padding: '0 14px', borderRadius: 12, border: 'none', background: '#3D6698', color: '#fff', font: 'inherit', fontWeight: 600, cursor: inviteBusy ? 'not-allowed' : 'pointer', opacity: inviteBusy ? 0.7 : 1 }}>Send invite</button>
+        </div>
+      </div>
+    </div>
+  ) : null}
 </div>
   );
 }
